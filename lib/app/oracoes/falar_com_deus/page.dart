@@ -1,3 +1,4 @@
+import 'package:coramdeo/widgets/offline_status_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:coramdeo/app/oracoes/falar_com_deus/provider.dart';
 import 'package:provider/provider.dart';
@@ -18,26 +19,6 @@ class _FalarComDeusPageState extends State<FalarComDeusPage> {
       create: (context) => FalarComDeusProvider(),
       child: Consumer2<FalarComDeusProvider, AppProvider>(
         builder: (context, provider, fs, child) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (provider.error != null) {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text("Erro de Conexão"),
-                  content: const Text("Não foi possível conectar ao servidor para carregar a meditação. Verifique sua conexão com a internet."),
-                  actions: <Widget>[
-                    TextButton(
-                      child: const Text('OK'),
-                      onPressed: () {
-                        provider.clearError();
-                        Navigator.of(context).pop();
-                      },
-                    ),
-                  ],
-                ),
-              );
-            }
-          });
           return Scaffold(
             appBar: AppBar(
               title: const Text("Falar com Deus", maxLines: 2, style: TextStyle(fontSize: 20)),
@@ -80,6 +61,15 @@ class _FalarComDeusPageState extends State<FalarComDeusPage> {
                         ),
                       )
                     : SafeArea(
+                    child: Column(
+                      children: [
+                        if (provider.error != null)
+                          OfflineStatusBanner(
+                            message: 'Sem conexão · meditação salva',
+                            onRetry: provider.retry,
+                            onDismiss: provider.clearError,
+                          ),
+                        Expanded(
                     child: SelectionArea(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.only(top: 10, bottom: 20, left: 15, right: 15),
@@ -121,6 +111,9 @@ class _FalarComDeusPageState extends State<FalarComDeusPage> {
                           ],
                         ),
                       ),
+                    ),
+                  ),
+                      ],
                     ),
                   ),
           );

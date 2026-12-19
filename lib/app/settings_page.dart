@@ -284,7 +284,6 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    int newcolorSeed = 0;
     return Consumer<AppProvider>(
       builder: (context, appProvider, child) {
         return Scaffold(
@@ -376,9 +375,10 @@ class _SettingsPageState extends State<SettingsPage> {
                         color: Color(appProvider.colorSeed),
                         onSelectFocus: false,
                         onSelect: () {
+                          int newcolorSeed = appProvider.colorSeed;
                           showDialog(
                             context: context,
-                            builder: (context) => AlertDialog(
+                            builder: (dialogContext) => AlertDialog(
                               title: const Text('Selecione uma cor'),
                               content: SingleChildScrollView(
                                 child: ColorPicker(
@@ -399,12 +399,16 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                               actions: [
                                 TextButton(
+                                  child: const Text('Cancelar'),
+                                  onPressed: () => Navigator.pop(dialogContext),
+                                ),
+                                TextButton(
                                   child: const Text('Confirmar'),
                                   onPressed: () {
                                     setState(() {
                                       appProvider.changeColorSeed(newcolorSeed);
                                     });
-                                    Navigator.pop(context);
+                                    Navigator.pop(dialogContext);
                                   },
                                 ),
                               ],

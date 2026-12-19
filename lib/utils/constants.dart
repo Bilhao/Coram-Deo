@@ -54,6 +54,9 @@ class AppConstants {
   static const int defaultChapter = 1;
   static const String defaultBibleVersion = 'Ave Maria';
 
+  // Network settings
+  static const Duration httpTimeout = Duration(seconds: 12);
+
   // Notification settings
   static const String notificationChannelId = 'lembretes';
   static const String notificationChannelName = 'Lembretes';

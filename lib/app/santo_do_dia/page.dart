@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:coramdeo/widgets/offline_status_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:coramdeo/app/santo_do_dia/provider.dart';
 import 'package:provider/provider.dart';
@@ -39,29 +40,6 @@ class _SantoDoDiaPageState extends State<SantoDoDiaPage> {
   Widget build(BuildContext context) {
     return Consumer2<SantoDoDiaProvider, AppProvider>(
       builder: (context, provider, fs, child) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (provider.error != null) {
-            showDialog(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text("Erro de Conexão"),
-                content: const Text(
-                  "Não foi possível carregar as informações do Santo do Dia.",
-                ),
-                actions: <Widget>[
-                  TextButton(
-                    child: const Text('OK'),
-                    onPressed: () {
-                      provider.clearError();
-                      Navigator.of(context).pop();
-                    },
-                  ),
-                ],
-              ),
-            );
-          }
-        });
-
         return PopScope(
           canPop: true,
           onPopInvokedWithResult: (bool didPop, Object? result) {
@@ -126,6 +104,18 @@ class _SantoDoDiaPageState extends State<SantoDoDiaPage> {
                     ),
                   )
                 : SafeArea(
+                    child: Column(
+                      children: [
+                        if (provider.error != null)
+                          OfflineStatusBanner(
+                            message: 'Sem conexão · dados salvos',
+                            onRetry: () => provider.changeDate(
+                              provider.day,
+                              provider.month,
+                            ),
+                            onDismiss: provider.clearError,
+                          ),
+                        Expanded(
                     child: SelectionArea(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.only(
@@ -401,6 +391,9 @@ class _SantoDoDiaPageState extends State<SantoDoDiaPage> {
                           ],
                         ),
                       ),
+                    ),
+                  ),
+                      ],
                     ),
                   ),
           ),

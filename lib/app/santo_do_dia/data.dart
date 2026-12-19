@@ -1,3 +1,4 @@
+import 'package:coramdeo/utils/constants.dart';
 import 'package:html/dom.dart';
 import 'package:http/http.dart' as http;
 import 'package:html/parser.dart' show parse;
@@ -7,14 +8,16 @@ class SantoDoDia {
 
   Future<void> initSDD({required int day, required int month}) async {
     try {
-      var response = await http.get(
-        Uri.parse('https://www.a12.com/reze-no-santuario/santo-do-dia?day=$day&month=$month'),
-        headers: {
-          'User-Agent': 'CoramDeo/1.0.1 (Android)',
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
-        },
-      );
+      var response = await http
+          .get(
+            Uri.parse('https://www.a12.com/reze-no-santuario/santo-do-dia?day=$day&month=$month'),
+            headers: {
+              'User-Agent': 'CoramDeo/1.0.1 (Android)',
+              'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+              'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
+            },
+          )
+          .timeout(AppConstants.httpTimeout);
       if (response.statusCode == 200) {
         data = parse(response.body);
       } else {
