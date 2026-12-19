@@ -55,7 +55,9 @@ class AppConstants {
   static const String defaultBibleVersion = 'Ave Maria';
 
   // Network settings
+  static const String userAgent = 'CoramDeo/1.0.6 (Android)';
   static const Duration httpTimeout = Duration(seconds: 12);
+  static const Duration downloadTimeout = Duration(seconds: 60);
 
   // Notification settings
   static const String notificationChannelId = 'lembretes';

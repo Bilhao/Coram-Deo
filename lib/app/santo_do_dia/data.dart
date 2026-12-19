@@ -12,7 +12,7 @@ class SantoDoDia {
           .get(
             Uri.parse('https://www.a12.com/reze-no-santuario/santo-do-dia?day=$day&month=$month'),
             headers: {
-              'User-Agent': 'CoramDeo/1.0.1 (Android)',
+              'User-Agent': AppConstants.userAgent,
               'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
               'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
             },

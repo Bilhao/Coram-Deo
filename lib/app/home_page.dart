@@ -31,6 +31,7 @@ class HomePage extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.search),
+            tooltip: "Buscar",
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const GlobalSearchPage()),
@@ -46,6 +47,7 @@ class HomePage extends StatelessWidget {
           ),
           IconButton(
             icon: const Icon(Icons.settings),
+            tooltip: "Configurações",
             onPressed: () {
               Navigator.pushNamed(context, '/settings');
             },
@@ -137,19 +139,11 @@ class HomePageButtons extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 15.0, vertical: 5.0),
       child: FilledButton.tonal(
         onPressed: () async {
-          if (onTap != null) {
-            onTap!();
-          } else if (route == '/santo-do-dia') {
-            Provider.of<SantoDoDiaProvider>(
-              context,
-              listen: false,
-            ).resetToToday();
-          }
           if (requireAuth) {
             final LocalAuthentication auth = LocalAuthentication();
             try {
               final bool didAuthenticate = await auth.authenticate(
-                localizedReason: ' ',
+                localizedReason: 'Confirme sua identidade para acessar',
                 authMessages: [
                   const AndroidAuthMessages(
                     signInTitle: 'Verifique sua identidade',
@@ -158,16 +152,23 @@ class HomePageButtons extends StatelessWidget {
                 ],
                 biometricOnly: appProvider.useBiometric,
               );
-              if (didAuthenticate) {
-                // ignore: use_build_context_synchronously
-                Navigator.pushNamed(context, route);
+              if (!didAuthenticate || !context.mounted) {
+                return;
               }
             } on PlatformException {
               return;
             }
-          } else {
-            Navigator.pushNamed(context, route);
           }
+          if (!context.mounted) return;
+          if (onTap != null) {
+            onTap!();
+          } else if (route == '/santo-do-dia') {
+            Provider.of<SantoDoDiaProvider>(
+              context,
+              listen: false,
+            ).resetToToday();
+          }
+          Navigator.pushNamed(context, route);
         },
         style: ButtonStyle(
           shape: WidgetStateProperty.all(
@@ -638,6 +639,7 @@ class RandomPointCard extends StatelessWidget {
                         children: [
                           IconButton(
                             icon: const Icon(Icons.refresh, size: 20),
+                            tooltip: "Sortear outro ponto",
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             style: const ButtonStyle(

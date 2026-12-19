@@ -260,6 +260,17 @@ class Biblia {
     return maps[0]['max_ch'] as int;
   }
 
+  Future<int> getLastBookId() async {
+    final db = await initDb();
+    final maps = await db.rawQuery('SELECT MAX(book_id) as max_id FROM bible');
+
+    if (maps.isEmpty || maps[0]['max_id'] == null) {
+      return 73;
+    }
+
+    return maps[0]['max_id'] as int;
+  }
+
   Future<int> getBookId(String book) async {
     final db = await initDb();
     final maps = await db.rawQuery(

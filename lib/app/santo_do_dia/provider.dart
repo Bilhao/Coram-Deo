@@ -474,7 +474,7 @@ class SantoDoDiaProvider extends BaseProvider {
       final response = await http
           .get(
             Uri.parse(resolvedUrl),
-            headers: {'User-Agent': 'CoramDeo/1.0.5 (Android)'},
+            headers: {'User-Agent': AppConstants.userAgent},
           )
           .timeout(AppConstants.httpTimeout);
       if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
