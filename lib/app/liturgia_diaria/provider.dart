@@ -9,6 +9,9 @@ class LiturgiaDiariaProvider extends BaseProvider {
 
   LiturgiaDiaria data = LiturgiaDiaria();
 
+  int _loadGeneration = 0;
+  bool _isStale(int generation) => generation != _loadGeneration;
+
   int _year = DateTime.now().year;
   int _month = DateTime.now().month;
   int _day = DateTime.now().day;
@@ -78,27 +81,50 @@ class LiturgiaDiariaProvider extends BaseProvider {
   String _cacheKey(int day, int month, int year) => "liturgia_cache_${day}_${month}_$year";
 
   Future<void> _initialize() async {
+    final generation = ++_loadGeneration;
+    final targetDay = _day;
+    final targetMonth = _month;
+    final targetYear = _year;
     setLoading(true);
 
-    final loaded = await _loadFromCache(_day, _month, _year);
+    final loaded = await _loadFromCache(
+      targetDay,
+      targetMonth,
+      targetYear,
+      generation: generation,
+    );
+    if (_isStale(generation)) return;
+
     if (!loaded || _liturgia.isEmpty) {
       clearError();
-      await _fetchFreshData();
+      await _fetchFreshData(
+        generation: generation,
+        targetDay: targetDay,
+        targetMonth: targetMonth,
+        targetYear: targetYear,
+      );
+      if (_isStale(generation)) return;
     }
 
     setLoading(false);
     notifyListeners();
   }
 
-  Future<bool> _loadFromCache(int day, int month, int year) async {
+  Future<bool> _loadFromCache(
+    int day,
+    int month,
+    int year, {
+    required int generation,
+  }) async {
     bool loaded = false;
     await safePrefOperation((prefs) async {
+      if (_isStale(generation)) return false;
       final key = _cacheKey(day, month, year);
       final cachedJson = prefs.getString(key);
       if (cachedJson != null && cachedJson.isNotEmpty) {
         try {
           final Map<String, dynamic> map = jsonDecode(cachedJson);
-          _applyDataMap(map);
+          _applyDataMap(map, day: day, month: month, year: year);
           loaded = _liturgia.isNotEmpty;
           return true;
         } catch (_) {}
@@ -133,7 +159,12 @@ class LiturgiaDiariaProvider extends BaseProvider {
     return loaded;
   }
 
-  void _applyDataMap(Map<String, dynamic> map) {
+  void _applyDataMap(
+    Map<String, dynamic> map, {
+    required int day,
+    required int month,
+    required int year,
+  }) {
     _date = map['date'] ?? '';
     _liturgia = map['liturgia'] ?? '';
     _primeiraLeituraReferencia = map['primeiraLeituraReferencia'] ?? '';
@@ -149,14 +180,20 @@ class LiturgiaDiariaProvider extends BaseProvider {
     _evangelhoTitulo = map['evangelhoTitulo'] ?? '';
     _evangelhoTexto = map['evangelhoTexto'] ?? '';
 
-    if (_isToday(_day, _month, _year)) {
+    if (_isToday(day, month, year)) {
       _syncTodayFields();
     }
   }
 
-  Future<void> _fetchFreshData() async {
+  Future<void> _fetchFreshData({
+    required int generation,
+    required int targetDay,
+    required int targetMonth,
+    required int targetYear,
+  }) async {
     await safeAsync(() async {
-      await data.initLD(day: _day, month: _month, year: _year);
+      await data.initLD(day: targetDay, month: targetMonth, year: targetYear);
+      if (_isStale(generation)) return false;
       if (data.data == null) {
         setError('Erro ao carregar liturgia diária');
         return false;
@@ -176,12 +213,12 @@ class LiturgiaDiariaProvider extends BaseProvider {
         _evangelhoTitulo = data.getEvangelhoTitulo();
         _evangelhoTexto = data.getEvangelhoTexto();
 
-        if (_isToday(_day, _month, _year)) {
+        if (_isToday(targetDay, targetMonth, targetYear)) {
           _syncTodayFields();
         }
 
         await _cacheData();
-        return true;
+        return !_isStale(generation);
       }
     }, errorContext: 'Fetching daily liturgy');
   }
@@ -238,19 +275,32 @@ class LiturgiaDiariaProvider extends BaseProvider {
       return;
     }
 
-    setLoading(true);
-    clearError();
+    final generation = ++_loadGeneration;
     _day = day;
     _month = month;
     _year = targetYear;
+    setLoading(true);
+    clearError();
 
     bool loadedFromCache = false;
     if (!forceRefresh) {
-      loadedFromCache = await _loadFromCache(day, month, targetYear);
+      loadedFromCache = await _loadFromCache(
+        day,
+        month,
+        targetYear,
+        generation: generation,
+      );
+      if (_isStale(generation)) return;
     }
 
     if (!loadedFromCache) {
-      await _fetchFreshData();
+      await _fetchFreshData(
+        generation: generation,
+        targetDay: day,
+        targetMonth: month,
+        targetYear: targetYear,
+      );
+      if (_isStale(generation)) return;
     }
 
     setLoading(false);

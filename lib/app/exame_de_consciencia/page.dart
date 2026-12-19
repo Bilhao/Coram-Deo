@@ -10,42 +10,79 @@ class ExameDeConscienciaPage extends StatefulWidget {
   State<ExameDeConscienciaPage> createState() => _ExameDeConscienciaPageState();
 }
 
-class _ExameDeConscienciaPageState extends State<ExameDeConscienciaPage> {
+class _ExameDeConscienciaPageState extends State<ExameDeConscienciaPage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
   int _selectedIndex = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(_handleTabChange);
+  }
+
+  void _handleTabChange() {
+    if (_selectedIndex != _tabController.index && mounted) {
+      setState(() {
+        _selectedIndex = _tabController.index;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.removeListener(_handleTabChange);
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    AppProvider fs = Provider.of<AppProvider>(context);
+    final fs = Provider.of<AppProvider>(context);
     return ChangeNotifierProvider(
       create: (context) => ExameDeConscienciaProvider(),
-      child: DefaultTabController(
-        length: 2,
-        initialIndex: 0,
-        child: Builder(
-          builder: (context) {
-            final TabController tabController = DefaultTabController.of(context);
-            tabController.addListener(() {
-              setState(() {
-                _selectedIndex = tabController.index;
-              });
-            });
-            return Scaffold(
-              appBar: AppBar(
-                title: const Text("Exame de Consciência", maxLines: 2, style: TextStyle(fontSize: 20)),
-                actions: _selectedIndex == 0 ? [] : [IconButton(onPressed: fs.decreaseFontSize, icon: const Icon(Icons.remove)), IconButton(onPressed: fs.increaseFontSize, icon: const Icon(Icons.add))],
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text(
+            'Exame de Consciência',
+            maxLines: 2,
+            style: TextStyle(fontSize: 20),
+          ),
+          actions: _selectedIndex == 0
+              ? []
+              : [
+                  IconButton(
+                    onPressed: fs.decreaseFontSize,
+                    tooltip: 'Diminuir fonte',
+                    icon: const Icon(Icons.remove),
+                  ),
+                  IconButton(
+                    onPressed: fs.increaseFontSize,
+                    tooltip: 'Aumentar fonte',
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
+        ),
+        bottomNavigationBar: SafeArea(
+          child: TabBar(
+            controller: _tabController,
+            dividerColor: Colors.transparent,
+            tabs: const [
+              Tab(
+                text: 'Itens do Exame',
+                icon: Icon(Icons.format_list_bulleted),
               ),
-              bottomNavigationBar: SafeArea(
-                child: TabBar(
-                  dividerColor: Colors.transparent,
-                  tabs: const [
-                    Tab(text: "Itens do Exame", icon: Icon(Icons.format_list_bulleted)),
-                    Tab(text: "Exame de Consciência", icon: Icon(Icons.text_snippet)),
-                  ],
-                ),
+              Tab(
+                text: 'Exame de Consciência',
+                icon: Icon(Icons.text_snippet),
               ),
-              body: TabBarView(children: [ItensExame(), TextoParaExame()]),
-            );
-          },
+            ],
+          ),
+        ),
+        body: TabBarView(
+          controller: _tabController,
+          children: [ItensExame(), TextoParaExame()],
         ),
       ),
     );
@@ -67,6 +104,13 @@ class _AddItemDialogState extends State<AddItemDialog> {
 
   String? titleErrorText;
   String? descriptionErrorText;
+
+  @override
+  void dispose() {
+    titleController.dispose();
+    descriptionController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -208,6 +252,13 @@ class _EditItemDialogState extends State<EditItemDialog> {
     super.initState();
     titleController.text = widget.title;
     descriptionController.text = widget.description;
+  }
+
+  @override
+  void dispose() {
+    titleController.dispose();
+    descriptionController.dispose();
+    super.dispose();
   }
 
   @override

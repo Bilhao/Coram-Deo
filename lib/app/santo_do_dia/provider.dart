@@ -3,6 +3,7 @@ import 'package:coramdeo/app/santo_do_dia/data.dart';
 import 'package:coramdeo/app/santo_do_dia/model.dart';
 import 'package:coramdeo/app/santo_do_dia/repository.dart';
 import 'package:coramdeo/utils/base_provider.dart';
+import 'package:coramdeo/utils/constants.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -470,10 +471,12 @@ class SantoDoDiaProvider extends BaseProvider {
           ? resolvePortraitUrl(null, d, m)
           : portraitUrl;
 
-      final response = await http.get(
-        Uri.parse(resolvedUrl),
-        headers: {'User-Agent': 'CoramDeo/1.0.5 (Android)'},
-      );
+      final response = await http
+          .get(
+            Uri.parse(resolvedUrl),
+            headers: {'User-Agent': 'CoramDeo/1.0.5 (Android)'},
+          )
+          .timeout(AppConstants.httpTimeout);
       if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
         await webpFile.writeAsBytes(response.bodyBytes);
         return webpFile.path;
