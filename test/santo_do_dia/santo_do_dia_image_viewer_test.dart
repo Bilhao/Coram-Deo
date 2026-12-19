@@ -134,7 +134,7 @@ void main() {
         // Garante que o elemento está visível e realiza toque para abrir tela cheia
         await tester.ensureVisible(heroFinder);
         await tester.pumpAndSettle();
-        await tester.tap(heroFinder, warnIfMissed: false);
+        await tester.tap(heroFinder);
         await tester.pumpAndSettle();
 
         expect(find.byType(SaintFullscreenViewer), findsOneWidget);
@@ -147,7 +147,7 @@ void main() {
 
         // Realiza toque longo na imagem
         await tester.ensureVisible(heroFinder);
-        await tester.longPress(heroFinder, warnIfMissed: false);
+        await tester.longPress(heroFinder);
         await tester.pumpAndSettle();
 
         // BottomSheet deve estar visível com todas as ações

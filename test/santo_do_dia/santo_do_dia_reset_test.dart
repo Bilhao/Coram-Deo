@@ -128,5 +128,44 @@ void main() {
         expect(provider.month, now.month);
       },
     );
+
+    test(
+      'setSaintForTesting() invalida inicialização assíncrona pendente sem sobrescrever estado',
+      () async {
+        final provider = SantoDoDiaProvider();
+        provider.setSaintForTesting(
+          name: 'São Roberto Belarmino',
+          subtitulo: 'Bispo e Doutor da Igreja',
+          portrait: 'assets/images/logo.png',
+          text: ['Biografia de teste.'],
+          day: 17,
+          month: 9,
+        );
+
+        // Aguarda microtasks/futures da inicialização disparada no construtor
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+
+        expect(provider.name, 'São Roberto Belarmino');
+        expect(provider.portrait, 'assets/images/logo.png');
+        expect(provider.day, 17);
+        expect(provider.month, 9);
+        expect(provider.isLoading, isFalse);
+      },
+    );
+
+    test(
+      'changeDate() sequenciais mantêm apenas a última data solicitada',
+      () async {
+        final provider = SantoDoDiaProvider();
+        final first = provider.changeDate(10, 5);
+        final second = provider.changeDate(25, 12);
+
+        await Future.wait([first, second]);
+
+        expect(provider.day, 25);
+        expect(provider.month, 12);
+        expect(provider.isLoading, isFalse);
+      },
+    );
   });
 }

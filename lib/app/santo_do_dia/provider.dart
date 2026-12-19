@@ -15,6 +15,9 @@ class SantoDoDiaProvider extends BaseProvider {
   final SantoDoDia data = SantoDoDia();
   final SantoDoDiaRepository _repository = SantoDoDiaRepository();
 
+  int _loadGeneration = 0;
+  bool _isStale(int generation) => generation != _loadGeneration;
+
   int _day = DateTime.now().day;
   int _month = DateTime.now().month;
   String _portrait = "";
@@ -253,20 +256,25 @@ class SantoDoDiaProvider extends BaseProvider {
   }
 
   Future<void> _initialize() async {
+    final generation = ++_loadGeneration;
+    final targetDay = _day;
+    final targetMonth = _month;
     setLoading(true);
 
     // 0. Remove cache legado e arquivos .jpg do antigo scraper A12
     await _cleanLegacyCache();
+    if (_isStale(generation)) return;
 
     // 1. Tenta carregar do banco de dados local SQLite (prioridade offline autoritativa)
-    final localSaint = await _repository.getSanto(_day, _month);
+    final localSaint = await _repository.getSanto(targetDay, targetMonth);
+    if (_isStale(generation)) return;
     if (localSaint != null) {
       _currentSaint = localSaint;
       _name = localSaint.nome;
       _subtitulo = localSaint.subtitulo ?? '';
       _text = localSaint.paragraphs;
       _oracao = localSaint.oracao ?? '';
-      _portrait = _resolvePortrait(localSaint.imagemUrl, _day, _month);
+      _portrait = _resolvePortrait(localSaint.imagemUrl, targetDay, targetMonth);
       _boldText = [];
       _italicText = [];
       if (_localImagePath.toLowerCase().endsWith('.jpg')) {
@@ -275,24 +283,30 @@ class SantoDoDiaProvider extends BaseProvider {
       if (_todayLocalImagePath.toLowerCase().endsWith('.jpg')) {
         _todayLocalImagePath = '';
       }
-      if (_isToday(_day, _month)) {
+      if (_isToday(targetDay, targetMonth)) {
         _syncTodayFields();
       }
-      await _cacheData();
+      await _cacheData(
+        generation: generation,
+        targetDay: targetDay,
+        targetMonth: targetMonth,
+      );
+      if (_isStale(generation)) return;
       setLoading(false);
       return;
     }
 
     // 2. Se não houver na base curada, busca cache SharedPreferences
     await safePrefOperation((prefs) async {
+      if (_isStale(generation)) return false;
       final storedDay = prefs.getInt('santoDoDiaDay');
       final storedMonth = prefs.getInt('santoDoDiaMonth');
 
-      if (storedDay == _day && storedMonth == _month) {
+      if (storedDay == targetDay && storedMonth == targetMonth) {
         // Load cached data
         final cachedPortrait = prefs.getString('santoDoDiaPortrait') ?? '';
         if (cachedPortrait.contains('a12.com') || cachedPortrait.isEmpty) {
-          _portrait = _resolvePortrait(null, _day, _month);
+          _portrait = _resolvePortrait(null, targetDay, targetMonth);
         } else {
           _portrait = cachedPortrait;
         }
@@ -313,21 +327,25 @@ class SantoDoDiaProvider extends BaseProvider {
         _boldText = prefs.getStringList('santoDoDiaBoldText') ?? [];
         _italicText = prefs.getStringList('santoDoDiaItalicText') ?? [];
 
-        if (_isToday(_day, _month)) {
+        if (_isToday(targetDay, targetMonth)) {
           _syncTodayFields();
         }
 
         // If local image is missing but URL exists, cache in background
-        if (_localImagePath.isEmpty && _portrait.isNotEmpty) {
-          _cacheImageLocally(_portrait, day: _day, month: _month).then((path) {
-            if (path.isNotEmpty) {
-              _localImagePath = path;
-              if (_isToday(_day, _month)) {
-                _todayLocalImagePath = path;
-              }
-              prefs.setString('santoDoDiaLocalImagePath', _localImagePath);
-              notifyListeners();
+        final portraitToCache = _portrait;
+        if (_localImagePath.isEmpty && portraitToCache.isNotEmpty) {
+          _cacheImageLocally(
+            portraitToCache,
+            day: targetDay,
+            month: targetMonth,
+          ).then((path) {
+            if (_isStale(generation) || path.isEmpty) return;
+            _localImagePath = path;
+            if (_isToday(targetDay, targetMonth)) {
+              _todayLocalImagePath = path;
             }
+            prefs.setString('santoDoDiaLocalImagePath', _localImagePath);
+            notifyListeners();
           });
         }
 
@@ -337,44 +355,61 @@ class SantoDoDiaProvider extends BaseProvider {
         return false;
       }
     }, errorContext: 'Loading cached saint data');
+    if (_isStale(generation)) return;
 
     // Check if we need to fetch fresh data (no cached data or error occurred)
     if (error != null || _name.isEmpty) {
       clearError(); // Clear any previous cache loading error
-      await _fetchFreshData();
+      await _fetchFreshData(
+        generation: generation,
+        targetDay: targetDay,
+        targetMonth: targetMonth,
+      );
+      if (_isStale(generation)) return;
     }
 
     setLoading(false);
   }
 
-  Future<void> _fetchFreshData() async {
+  Future<void> _fetchFreshData({
+    required int generation,
+    required int targetDay,
+    required int targetMonth,
+  }) async {
     await safeAsync(() async {
       // 1. Tenta carregar do banco de dados local SQLite (100% offline)
-      final localSaint = await _repository.getSanto(_day, _month);
+      final localSaint = await _repository.getSanto(targetDay, targetMonth);
+      if (_isStale(generation)) return false;
       if (localSaint != null) {
         _currentSaint = localSaint;
         _name = localSaint.nome;
         _subtitulo = localSaint.subtitulo ?? '';
         _text = localSaint.paragraphs;
         _oracao = localSaint.oracao ?? '';
-        _portrait = _resolvePortrait(localSaint.imagemUrl, _day, _month);
+        _portrait =
+            _resolvePortrait(localSaint.imagemUrl, targetDay, targetMonth);
         _boldText = [];
         _italicText = [];
-        if (_isToday(_day, _month)) {
+        if (_isToday(targetDay, targetMonth)) {
           _syncTodayFields();
         }
 
-        await _cacheData();
-        return true;
+        await _cacheData(
+          generation: generation,
+          targetDay: targetDay,
+          targetMonth: targetMonth,
+        );
+        return !_isStale(generation);
       }
 
       // 2. Fallback temporário para webscraping se ainda não houver entrada no banco
-      _currentSaint = null;
-      await data.initSDD(day: _day, month: _month);
+      await data.initSDD(day: targetDay, month: targetMonth);
+      if (_isStale(generation)) return false;
       if (data.data == null) {
         setError('Erro ao carregar santo do dia');
         return false;
       } else {
+        _currentSaint = null;
         _portrait = data.getPortrait();
         _name = data.getName();
         _subtitulo = '';
@@ -384,8 +419,12 @@ class SantoDoDiaProvider extends BaseProvider {
         _italicText = data.getItalicText();
 
         // Cache the data and image
-        await _cacheData();
-        return true;
+        await _cacheData(
+          generation: generation,
+          targetDay: targetDay,
+          targetMonth: targetMonth,
+        );
+        return !_isStale(generation);
       }
     }, errorContext: 'Fetching saint of the day data');
   }
@@ -445,31 +484,49 @@ class SantoDoDiaProvider extends BaseProvider {
     return '';
   }
 
-  Future<void> _cacheData() async {
-    if (_portrait.isNotEmpty && !_portrait.startsWith('assets/')) {
-      _localImagePath =
-          await _cacheImageLocally(_portrait, day: _day, month: _month);
-    } else {
-      _localImagePath = '';
-    }
+  Future<void> _cacheData({
+    required int generation,
+    required int targetDay,
+    required int targetMonth,
+  }) async {
+    final snapshotPortrait = _portrait;
+    final snapshotName = _name;
+    final snapshotSubtitulo = _subtitulo;
+    final snapshotOracao = _oracao;
+    final snapshotText = List<String>.from(_text);
+    final snapshotBoldText = List<String>.from(_boldText);
+    final snapshotItalicText = List<String>.from(_italicText);
 
-    if (_isToday(_day, _month)) {
+    final cachedPath =
+        snapshotPortrait.isNotEmpty && !snapshotPortrait.startsWith('assets/')
+        ? await _cacheImageLocally(
+            snapshotPortrait,
+            day: targetDay,
+            month: targetMonth,
+          )
+        : '';
+
+    if (_isStale(generation)) return;
+
+    _localImagePath = cachedPath;
+    if (_isToday(targetDay, targetMonth)) {
       _todayLocalImagePath = _localImagePath;
-      _todayPortrait = _portrait;
+      _todayPortrait = snapshotPortrait;
       notifyListeners();
     }
 
     await safePrefOperation((prefs) async {
-      await prefs.setInt('santoDoDiaDay', _day);
-      await prefs.setInt('santoDoDiaMonth', _month);
-      await prefs.setString('santoDoDiaPortrait', _portrait);
-      await prefs.setString('santoDoDiaLocalImagePath', _localImagePath);
-      await prefs.setString('santoDoDiaName', _name);
-      await prefs.setString('santoDoDiaSubtitulo', _subtitulo);
-      await prefs.setString('santoDoDiaOracao', _oracao);
-      await prefs.setStringList('santoDoDiaText', _text);
-      await prefs.setStringList('santoDoDiaBoldText', _boldText);
-      await prefs.setStringList('santoDoDiaItalicText', _italicText);
+      if (_isStale(generation)) return false;
+      await prefs.setInt('santoDoDiaDay', targetDay);
+      await prefs.setInt('santoDoDiaMonth', targetMonth);
+      await prefs.setString('santoDoDiaPortrait', snapshotPortrait);
+      await prefs.setString('santoDoDiaLocalImagePath', cachedPath);
+      await prefs.setString('santoDoDiaName', snapshotName);
+      await prefs.setString('santoDoDiaSubtitulo', snapshotSubtitulo);
+      await prefs.setString('santoDoDiaOracao', snapshotOracao);
+      await prefs.setStringList('santoDoDiaText', snapshotText);
+      await prefs.setStringList('santoDoDiaBoldText', snapshotBoldText);
+      await prefs.setStringList('santoDoDiaItalicText', snapshotItalicText);
       return true;
     }, errorContext: 'Caching saint data');
   }
@@ -478,6 +535,7 @@ class SantoDoDiaProvider extends BaseProvider {
     final now = DateTime.now();
     if (_day != now.day || _month != now.month) {
       if (_todayName.isNotEmpty) {
+        ++_loadGeneration;
         _day = now.day;
         _month = now.month;
         _currentSaint = _todaySaint;
@@ -499,13 +557,20 @@ class SantoDoDiaProvider extends BaseProvider {
   }
 
   Future<void> changeDate(int day, int month) async {
-    setLoading(true);
+    final generation = ++_loadGeneration;
     _day = day;
     _month = month;
     _localImagePath = "";
+    setLoading(true);
 
     // Force fresh data fetch for the new date
-    await _fetchFreshData();
+    await _fetchFreshData(
+      generation: generation,
+      targetDay: day,
+      targetMonth: month,
+    );
+
+    if (_isStale(generation)) return;
 
     setLoading(false);
     notifyListeners();
@@ -521,6 +586,7 @@ class SantoDoDiaProvider extends BaseProvider {
     int day = 1,
     int month = 1,
   }) {
+    ++_loadGeneration;
     _name = name;
     _subtitulo = subtitulo;
     _portrait = portrait;
