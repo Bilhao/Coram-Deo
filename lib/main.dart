@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'utils/notification.dart';
 import 'utils/routes.dart';
+import 'utils/theme_helpers.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
@@ -76,7 +77,7 @@ class CoramDeoApp extends StatelessWidget {
                 themeMode: provider.themeMode,
                 theme: ThemeData(
                   colorScheme: provider.dynamicColor && lightDynamic != null
-                      ? lightDynamic.harmonized()
+                      ? resolveDynamicColorScheme(lightDynamic)
                       : ColorScheme.fromSeed(
                           dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
                           seedColor: Color(provider.colorSeed),
@@ -87,7 +88,7 @@ class CoramDeoApp extends StatelessWidget {
                 ),
                 darkTheme: ThemeData(
                   colorScheme: provider.dynamicColor && darkDynamic != null
-                      ? darkDynamic.harmonized()
+                      ? resolveDynamicColorScheme(darkDynamic)
                       : (provider.dynamicColor && lightDynamic != null
                             ? ColorScheme.fromSeed(
                                 seedColor: lightDynamic.primary,
