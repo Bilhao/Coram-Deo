@@ -52,11 +52,12 @@ class TodosOsItens extends StatefulWidget {
 }
 
 class _TodosOsItensState extends State<TodosOsItens> {
-  TextEditingController titleController = TextEditingController();
+  final TextEditingController titleController = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
+  void dispose() {
+    titleController.dispose();
+    super.dispose();
   }
 
   @override
@@ -77,11 +78,7 @@ class _TodosOsItensState extends State<TodosOsItens> {
                           child: TextField(
                             controller: titleController,
                             decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'Novo item'),
-                            onChanged: (value) {
-                              setState(() {
-                                titleController.text = value;
-                              });
-                            },
+                            onChanged: (_) => setState(() {}),
                           ),
                         ),
                         const VerticalDivider(width: 10, color: Colors.transparent),
@@ -275,8 +272,11 @@ class InfoAlertDialog extends StatelessWidget {
                         bool? permission = await Notifier.verifyNotificationPermission();
                         if (permission == true) {
                           await provider.activateItemNotification(title);
-                          // ignore: use_build_context_synchronously
-                          await provider.insertNotificationTime(title, pickedTime.format(context), timeOfDay: pickedTime);
+                          await provider.insertNotificationTime(
+                            title,
+                            PlanoDeVidaProvider.formatCanonicalTime(pickedTime),
+                            timeOfDay: pickedTime,
+                          );
                           controller.expand();
                         }
                       }
@@ -349,7 +349,14 @@ class Progresso extends StatelessWidget {
 
         // Overall Statistics Card
         Card(
-          elevation: 2,
+          elevation: 0,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12.0),
+            side: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.7),
+            ),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(16.0),
             child: Column(
@@ -401,7 +408,34 @@ class Progresso extends StatelessWidget {
     );
   }
 
+  Widget _buildProgressBar(
+    BuildContext context, {
+    required double value,
+    required double percentage,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final Color fillColor;
+    if (percentage >= 80) {
+      fillColor = colorScheme.primary;
+    } else if (percentage >= 40) {
+      fillColor = colorScheme.primary.withValues(alpha: 0.72);
+    } else {
+      fillColor = colorScheme.secondary.withValues(alpha: 0.55);
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: LinearProgressIndicator(
+        value: value.clamp(0.0, 1.0),
+        minHeight: 6,
+        backgroundColor: colorScheme.surfaceContainerHighest,
+        valueColor: AlwaysStoppedAnimation<Color>(fillColor),
+      ),
+    );
+  }
+
   Widget _buildItemProgressCard(BuildContext context, PlanoDeVidaProvider provider, String title) {
+    final colorScheme = Theme.of(context).colorScheme;
     double completionWeek = provider.getItemCompletionPercentageWeek(title);
     double completionMonth = provider.getItemCompletionPercentageMonth(title);
     double completionYear = provider.getItemCompletionPercentageYear(title);
@@ -411,61 +445,63 @@ class Progresso extends StatelessWidget {
     List<Map<String, dynamic>> monthData = provider.getLast3MonthsCompletionSummary(title);
     List<Map<String, dynamic>> yearData = provider.getLast2YearsCompletionSummary(title);
 
+    final cardShape = RoundedRectangleBorder(
+      borderRadius: const BorderRadius.all(Radius.circular(12.0)),
+      side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.7)),
+    );
+
     return Card(
       margin: const EdgeInsets.only(bottom: 16.0),
-      elevation: 2,
+      elevation: 0,
+      color: colorScheme.surfaceContainerLow,
+      shape: cardShape,
       child: ExpansionTile(
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        childrenPadding: EdgeInsets.symmetric(horizontal: 5, vertical: 10),
-        collapsedShape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10.0))),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10.0))),
+        childrenPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
+        collapsedShape: cardShape,
+        shape: cardShape,
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 8),
             Row(
               children: [
-                Icon(currentStreak > 0 ? Icons.trending_up : Icons.radio_button_unchecked, color: currentStreak > 0 ? Colors.green : Colors.grey, size: 16),
+                Icon(
+                  currentStreak > 0 ? Icons.trending_up : Icons.radio_button_unchecked,
+                  color: currentStreak > 0 ? colorScheme.primary : colorScheme.outline,
+                  size: 16,
+                ),
                 const SizedBox(width: 4),
-                Text("Sequência de $currentStreak dia${currentStreak > 1 ? 's' : ''}", style: const TextStyle(fontSize: 12)),
+                Text(
+                  "Sequência de $currentStreak ${currentStreak == 1 ? 'dia' : 'dias'}",
+                  style: const TextStyle(fontSize: 12),
+                ),
               ],
             ),
             const SizedBox(height: 10),
-            LinearProgressIndicator(
+            _buildProgressBar(
+              context,
               value: completionWeek / 100,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                completionWeek >= 80
-                    ? Colors.green
-                    : completionWeek >= 60
-                    ? Colors.orange
-                    : Colors.red,
-              ),
+              percentage: completionWeek,
             ),
+            const SizedBox(height: 4),
             Text("Semana: ${completionWeek.toStringAsFixed(1)}%", style: const TextStyle(fontSize: 12)),
             const SizedBox(height: 10),
-            LinearProgressIndicator(
+            _buildProgressBar(
+              context,
               value: completionMonth / 100,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                completionMonth >= 80
-                    ? Colors.green
-                    : completionMonth >= 60
-                    ? Colors.orange
-                    : Colors.red,
-              ),
+              percentage: completionMonth,
             ),
+            const SizedBox(height: 4),
             Text("Mês: ${completionMonth.toStringAsFixed(1)}%", style: const TextStyle(fontSize: 12)),
             const SizedBox(height: 10),
-            LinearProgressIndicator(
+            _buildProgressBar(
+              context,
               value: completionYear / 100,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                completionYear >= 80
-                    ? Colors.green
-                    : completionYear >= 60
-                    ? Colors.orange
-                    : Colors.red,
-              ),
+              percentage: completionYear,
             ),
+            const SizedBox(height: 4),
             Text("Ano: ${completionYear.toStringAsFixed(1)}%", style: const TextStyle(fontSize: 12)),
           ],
         ),
@@ -479,15 +515,15 @@ class Progresso extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12.0),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                    color: colorScheme.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(8.0),
-                    border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3), width: 1),
+                    border: Border.all(color: colorScheme.primary.withValues(alpha: 0.25), width: 1),
                   ),
                   // Statistics Row
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _buildStatItem(context, "Sequência Atual", "$currentStreak dias", Icons.trending_up),
+                      _buildStatItem(context, "Sequência Atual", "$currentStreak ${currentStreak == 1 ? 'dia' : 'dias'}", Icons.trending_up),
                       _buildStatItem(context, "Total Concluído", "$totalCompleted", Icons.check_circle),
                       _buildStatItem(context, "Porcentagem no mês", "${completionMonth.toStringAsFixed(1)}%", Icons.calendar_month),
                     ],
@@ -497,7 +533,7 @@ class Progresso extends StatelessWidget {
                 // Weekly Progress (Semana do mês)
                 Row(
                   children: [
-                    Icon(Icons.bar_chart, color: Theme.of(context).colorScheme.primary, size: 16),
+                    Icon(Icons.bar_chart, color: colorScheme.primary, size: 16),
                     const SizedBox(width: 8),
                     const Text("Progresso por Semana", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   ],
@@ -513,19 +549,14 @@ class Progresso extends StatelessWidget {
                           child: Text(week['week'], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                         ),
                         Expanded(
-                          child: LinearProgressIndicator(
+                          child: _buildProgressBar(
+                            context,
                             value: week['total'] > 0 ? week['completed'] / week['total'] : 0,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              week['percentage'] >= 80
-                                  ? Colors.green
-                                  : week['percentage'] >= 60
-                                  ? Colors.orange
-                                  : Colors.red,
-                            ),
+                            percentage: (week['percentage'] as num).toDouble(),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text("  ${week['completed']}/${week['total']}", style: const TextStyle(fontSize: 12), textAlign: TextAlign.right),
+                        Text("${week['completed']}/${week['total']}", style: const TextStyle(fontSize: 12), textAlign: TextAlign.right),
                       ],
                     ),
                   ),
@@ -534,7 +565,7 @@ class Progresso extends StatelessWidget {
                 // Monthly Progress
                 Row(
                   children: [
-                    Icon(Icons.calendar_month, color: Theme.of(context).colorScheme.primary, size: 16),
+                    Icon(Icons.calendar_month, color: colorScheme.primary, size: 16),
                     const SizedBox(width: 8),
                     const Text("Progresso Mensal", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   ],
@@ -550,19 +581,14 @@ class Progresso extends StatelessWidget {
                           child: Text(month['month'], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                         ),
                         Expanded(
-                          child: LinearProgressIndicator(
+                          child: _buildProgressBar(
+                            context,
                             value: month['total'] > 0 ? month['completed'] / month['total'] : 0,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              month['percentage'] >= 80
-                                  ? Colors.green
-                                  : month['percentage'] >= 60
-                                  ? Colors.orange
-                                  : Colors.red,
-                            ),
+                            percentage: (month['percentage'] as num).toDouble(),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text("  ${month['completed']}/${month['total']}", style: const TextStyle(fontSize: 12), textAlign: TextAlign.right),
+                        Text("${month['completed']}/${month['total']}", style: const TextStyle(fontSize: 12), textAlign: TextAlign.right),
                       ],
                     ),
                   ),
@@ -571,7 +597,7 @@ class Progresso extends StatelessWidget {
                 // Yearly Progress
                 Row(
                   children: [
-                    Icon(Icons.view_timeline, color: Theme.of(context).colorScheme.primary, size: 16),
+                    Icon(Icons.view_timeline, color: colorScheme.primary, size: 16),
                     const SizedBox(width: 8),
                     const Text("Progresso Anual", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   ],
@@ -587,19 +613,14 @@ class Progresso extends StatelessWidget {
                           child: Text(year['year'], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                         ),
                         Expanded(
-                          child: LinearProgressIndicator(
+                          child: _buildProgressBar(
+                            context,
                             value: year['total'] > 0 ? year['completed'] / year['total'] : 0,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              year['percentage'] >= 80
-                                  ? Colors.green
-                                  : year['percentage'] >= 60
-                                  ? Colors.orange
-                                  : Colors.red,
-                            ),
+                            percentage: (year['percentage'] as num).toDouble(),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text("  ${year['completed']}/${year['total']}", style: const TextStyle(fontSize: 12), textAlign: TextAlign.right),
+                        Text("${year['completed']}/${year['total']}", style: const TextStyle(fontSize: 12), textAlign: TextAlign.right),
                       ],
                     ),
                   ),
@@ -617,7 +638,7 @@ class Progresso extends StatelessWidget {
       width: (MediaQuery.sizeOf(context).width - 100) / 3,
       child: Column(
         children: [
-          Icon(icon, color: Colors.blue, size: 20),
+          Icon(icon, color: Theme.of(context).colorScheme.primary, size: 20),
           const SizedBox(height: 6),
           Text(
             value,

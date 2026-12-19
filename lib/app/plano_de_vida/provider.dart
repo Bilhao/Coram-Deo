@@ -156,13 +156,54 @@ class PlanoDeVidaProvider extends BaseProvider {
     }, errorContext: 'Toggling item selection');
   }
 
+  String get _todayDateString {
+    final now = DateTime.now();
+    return '${now.day}/${now.month}/${now.year}';
+  }
+
+  /// Converte string CSV de datas em Set exato, evitando falso positivo de substring (ex.: "1/1" em "11/1").
+  @visibleForTesting
+  static Set<String> parseDateSet(String? rawDates) {
+    if (rawDates == null || rawDates.trim().isEmpty) return {};
+    return rawDates
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+  }
+
+  /// Converte string CSV de dias da semana (1=Seg .. 7=Dom) em lista ordenada e única.
+  @visibleForTesting
+  static List<int> parseWeekdayList(String? rawWeekdays) {
+    if (rawWeekdays == null || rawWeekdays.trim().isEmpty) {
+      return const [1, 2, 3, 4, 5, 6, 7];
+    }
+    final days = rawWeekdays
+        .split(',')
+        .map((e) => int.tryParse(e.trim()))
+        .whereType<int>()
+        .where((d) => d >= 1 && d <= 7)
+        .toSet()
+        .toList()
+      ..sort();
+    return days.isEmpty ? const [1, 2, 3, 4, 5, 6, 7] : days;
+  }
+
+  /// Formata horário de forma independente do locale do aparelho (24h HH:mm).
+  static String formatCanonicalTime(TimeOfDay time) {
+    final h = time.hour.toString().padLeft(2, '0');
+    final m = time.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
   Future<void> toggleItemCompletion(String title) async {
     await safeAsync(() async {
+      final today = _todayDateString;
       if (!await pdvDb.getIsCompleted(title)) {
-        await insertCompletedDate(title, _date);
+        await insertCompletedDate(title, today);
       } else {
-        if (_completedDates[title]?.contains(_date) == true) {
-          await deleteCompletedDate(title, _date);
+        if (parseDateSet(_completedDates[title] as String?).contains(today)) {
+          await deleteCompletedDate(title, today);
         }
       }
       await update();
@@ -194,21 +235,29 @@ class PlanoDeVidaProvider extends BaseProvider {
     }, errorContext: 'Deactivating item notification');
   }
 
-  Future<void> insertNotificationTime(String title, String notificationTime, {TimeOfDay? timeOfDay}) async {
+  Future<void> insertNotificationTime(
+    String title,
+    String notificationTime, {
+    TimeOfDay? timeOfDay,
+  }) async {
     await safeAsync(() async {
-      if (!(_notificationTimes[title] ?? "").split(",").contains(notificationTime)) {
-        await pdvDb.insertNotificationTime(title, notificationTime);
+      final existingTimes = (_notificationTimes[title] ?? '')
+          .toString()
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty);
+      if (!existingTimes.contains(notificationTime.trim())) {
+        await pdvDb.insertNotificationTime(title, notificationTime.trim());
         await update();
 
-        // Schedule if item is selected and notifications are enabled
-        if (_titlesIsSelected.contains(title) && _titlesIsNotification.contains(title)) {
-          int id = await pdvDb.getNotificationIdForTime(title, notificationTime);
-          if (id != -1) {
-            TimeOfDay? time = timeOfDay ?? _parseTimeOfDay(notificationTime);
-            if (time != null) {
-              await Notifier.scheduledNotification(CustomNotification(id: id, title: title, body: "Lembrete para: $title", payload: '/plano-de-vida'), time);
-            }
-          }
+        if (_titlesIsSelected.contains(title) &&
+            _titlesIsNotification.contains(title)) {
+          await _scheduleTimesForTitle(
+            pdvDb,
+            title,
+            notificationTime.trim(),
+            weekdaysString: _weekdays[title]?.toString(),
+          );
         }
       }
       return true;
@@ -217,10 +266,16 @@ class PlanoDeVidaProvider extends BaseProvider {
 
   Future<void> deleteNotificationTime(String title, String notificationTime) async {
     await safeAsync(() async {
-      // Get ID before deleting from DB
-      int id = await pdvDb.getNotificationIdForTime(title, notificationTime);
-      if (id != -1) {
-        await Notifier.stopNotification(id);
+      // Cancela todos os slots (diário + 7 dias) para esse horário antes de remover do banco
+      for (var weekday = 0; weekday <= 7; weekday++) {
+        final id = await pdvDb.getNotificationIdForTime(
+          title,
+          notificationTime,
+          weekday: weekday,
+        );
+        if (id != -1) {
+          await Notifier.stopNotification(id);
+        }
       }
 
       await pdvDb.deleteNotificationTime(title, notificationTime);
@@ -270,6 +325,11 @@ class PlanoDeVidaProvider extends BaseProvider {
       String weekdaysString = selectedDays.isEmpty ? "1,2,3,4,5,6,7" : selectedDays.join(',');
       await pdvDb.updateWeekdays(title, weekdaysString);
       await update();
+
+      if (_titlesIsSelected.contains(title) && _titlesIsNotification.contains(title)) {
+        await _stopNotificationsForTitle(title);
+        await _rescheduleNotificationsForTitle(title);
+      }
       notifyListeners();
       return true;
     }, errorContext: 'Updating item weekdays');
@@ -379,19 +439,19 @@ class PlanoDeVidaProvider extends BaseProvider {
 
   /// Get current streak for an item (consecutive days completed)
   int getItemCurrentStreak(String title) {
+    final completedDates = parseDateSet(_completedDates[title] as String?);
     int streak = 0;
     DateTime now = DateTime.now();
 
     // Check backwards from today
     for (int i = 0; i < 365; i++) {
-      // Max 365 days to prevent infinite loop
       DateTime checkDate = now.subtract(Duration(days: i));
       String dateString = "${checkDate.day}/${checkDate.month}/${checkDate.year}";
 
-      if ((_completedDates[title] ?? "").contains(dateString)) {
+      if (completedDates.contains(dateString)) {
         streak++;
       } else {
-        break; // Streak broken
+        break;
       }
     }
 
@@ -400,14 +460,12 @@ class PlanoDeVidaProvider extends BaseProvider {
 
   /// Get total completed days for an item
   int getItemTotalCompletedDays(String title) {
-    String completedDatesString = _completedDates[title] ?? "";
-    if (completedDatesString.isEmpty) return 0;
-
-    return completedDatesString.split(',').where((date) => date.isNotEmpty).length;
+    return parseDateSet(_completedDates[title] as String?).length;
   }
 
   /// Get completion data for the last 30 days for charts
   Map<String, double> getItemLast30DaysData(String title) {
+    final completedDates = parseDateSet(_completedDates[title] as String?);
     Map<String, double> data = {};
     DateTime now = DateTime.now();
 
@@ -416,8 +474,7 @@ class PlanoDeVidaProvider extends BaseProvider {
       String dateString = "${checkDate.day}/${checkDate.month}";
       String fullDateString = "${checkDate.day}/${checkDate.month}/${checkDate.year}";
 
-      bool completed = (_completedDates[title] ?? "").contains(fullDateString);
-      data[dateString] = completed ? 1.0 : 0.0;
+      data[dateString] = completedDates.contains(fullDateString) ? 1.0 : 0.0;
     }
 
     return data;
@@ -528,6 +585,7 @@ class PlanoDeVidaProvider extends BaseProvider {
     final notificationTitles = await database.getTitleisNotification();
     final selectedTitles = await database.getTitleisSelected();
     final timesByTitle = await database.getTitleAndNotificationTimes();
+    final weekdaysByTitle = await database.getTitleAndWeekdays();
 
     for (final title in notificationTitles) {
       if (!selectedTitles.contains(title)) continue;
@@ -535,6 +593,7 @@ class PlanoDeVidaProvider extends BaseProvider {
         database,
         title,
         timesByTitle[title] ?? '',
+        weekdaysString: weekdaysByTitle[title]?.toString(),
       );
     }
   }
@@ -542,9 +601,13 @@ class PlanoDeVidaProvider extends BaseProvider {
   static Future<void> _scheduleTimesForTitle(
     PlanoDeVida database,
     String title,
-    String timesString,
-  ) async {
+    String timesString, {
+    String? weekdaysString,
+  }) async {
     if (timesString.isEmpty) return;
+
+    final weekdays = parseWeekdayList(weekdaysString);
+    final isDaily = weekdays.length == 7;
 
     for (final timeStr in timesString.split(',')) {
       final trimmed = timeStr.trim();
@@ -553,17 +616,39 @@ class PlanoDeVidaProvider extends BaseProvider {
       final time = parseTimeOfDay(trimmed);
       if (time == null) continue;
 
-      final id = await database.getNotificationIdForTime(title, trimmed);
-      if (id != -1) {
-        await Notifier.scheduledNotification(
-          CustomNotification(
-            id: id,
-            title: title,
-            body: 'Lembrete para: $title',
-            payload: '/plano-de-vida',
-          ),
-          time,
-        );
+      if (isDaily) {
+        final id = await database.getNotificationIdForTime(title, trimmed);
+        if (id != -1) {
+          await Notifier.scheduledNotification(
+            CustomNotification(
+              id: id,
+              title: title,
+              body: 'Lembrete para: $title',
+              payload: '/plano-de-vida',
+            ),
+            time,
+          );
+        }
+      } else {
+        for (final weekday in weekdays) {
+          final id = await database.getNotificationIdForTime(
+            title,
+            trimmed,
+            weekday: weekday,
+          );
+          if (id != -1) {
+            await Notifier.scheduledNotification(
+              CustomNotification(
+                id: id,
+                title: title,
+                body: 'Lembrete para: $title',
+                payload: '/plano-de-vida',
+              ),
+              time,
+              weekday: weekday,
+            );
+          }
+        }
       }
     }
   }
@@ -576,7 +661,12 @@ class PlanoDeVidaProvider extends BaseProvider {
   }
 
   Future<void> _rescheduleNotificationsForTitle(String title) async {
-    await _scheduleTimesForTitle(pdvDb, title, _notificationTimes[title] ?? '');
+    await _scheduleTimesForTitle(
+      pdvDb,
+      title,
+      _notificationTimes[title] ?? '',
+      weekdaysString: _weekdays[title]?.toString(),
+    );
   }
 
   Future<void> _stopNotificationsForTitle(String title) async {
@@ -585,8 +675,6 @@ class PlanoDeVidaProvider extends BaseProvider {
       await Notifier.stopNotification(id);
     }
   }
-
-  TimeOfDay? _parseTimeOfDay(String timeStr) => parseTimeOfDay(timeStr);
 
   static TimeOfDay? parseTimeOfDay(String timeStr) {
     try {
