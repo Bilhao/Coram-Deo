@@ -162,9 +162,6 @@ class _AllPrayersTab extends StatelessWidget {
           sliver: SliverToBoxAdapter(
             child: _ExpandableSectionCard(
               title: 'Favoritas',
-              subtitle: favorites.isEmpty
-                  ? 'Nenhuma oração favoritada ainda'
-                  : 'Acesso rápido às suas orações',
               icon: Icons.star_rounded,
               iconColor: colorScheme.onPrimaryContainer,
               iconBackground: colorScheme.primaryContainer,
@@ -329,7 +326,7 @@ class _CategoriesTab extends StatelessWidget {
 class _ExpandableSectionCard extends StatelessWidget {
   const _ExpandableSectionCard({
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.icon,
     required this.iconColor,
     required this.iconBackground,
@@ -340,7 +337,7 @@ class _ExpandableSectionCard extends StatelessWidget {
   });
 
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final IconData icon;
   final Color iconColor;
   final Color iconBackground;
@@ -402,15 +399,17 @@ class _ExpandableSectionCard extends StatelessWidget {
                             _CountBadge(count: count),
                           ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                        if (subtitle != null && subtitle!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        ],
                       ],
                     ),
                   ),

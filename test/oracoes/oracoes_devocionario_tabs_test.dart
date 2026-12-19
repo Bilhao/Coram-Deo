@@ -76,13 +76,14 @@ void main() {
       // Both bottom tabs are visible.
       expect(find.widgetWithText(Tab, 'Todas'), findsOneWidget);
       expect(find.widgetWithText(Tab, 'Categorias'), findsOneWidget);
+      expect(find.textContaining('Acesso rápido'), findsNothing);
 
       // Navigate to Categorias tab.
       await tester.tap(find.widgetWithText(Tab, 'Categorias'));
       await tester.pumpAndSettle();
 
       // First category starts expanded, showing its prayers.
-      expect(find.text('Orações do Dia'), findsOneWidget);
+      expect(find.text('Orações Diárias'), findsOneWidget);
       expect(find.text('Oferecimento de Obras'), findsOneWidget);
 
       // Collapsed category children must not be built yet (lazy loading).
@@ -92,6 +93,7 @@ void main() {
       // Expanding Nossa Senhora builds its prayers on demand.
       await tester.tap(find.text('Nossa Senhora'));
       await tester.pumpAndSettle();
+      expect(find.text('Angelus/Regina Cæli'), findsOneWidget);
       expect(find.text('Santo Rosário'), findsOneWidget);
       expect(find.text('Lembrai-Vos'), findsOneWidget);
 
@@ -113,8 +115,8 @@ void main() {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
 
-      expect(find.text('Orações do Dia'), findsOneWidget);
-      expect(find.text('Eucaristia e Adoração'), findsOneWidget);
+      expect(find.text('Orações Diárias'), findsOneWidget);
+      expect(find.text('Eucaristia e Missa'), findsOneWidget);
     });
   });
 }

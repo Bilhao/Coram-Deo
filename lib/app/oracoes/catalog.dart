@@ -29,45 +29,49 @@ class PrayerCatalogEntry {
 }
 
 /// Catálogo único de orações e categorias compartilhado entre Orações e Busca.
+///
+/// A divisão adapta as seções tradicionais do devocionário móvel (orações
+/// comuns, Trindade, adoração eucarística/Missa, Nossa Senhora, salmos e
+/// defuntos/estampas) ao acervo atual do Coram Deo, com nomes objetivos.
 class OracoesCatalog {
   OracoesCatalog._();
 
   static const List<PrayerCategory> categories = [
     PrayerCategory(
-      id: 'oracoes_do_dia',
-      title: 'Orações do Dia',
-      description: 'Oferecimento, orações diárias e ação de graças',
+      id: 'oracoes_diarias',
+      title: 'Orações Diárias',
+      description: 'Oferecimento, exame e preces',
       icon: Icons.wb_sunny_outlined,
     ),
     PrayerCategory(
-      id: 'eucaristia_adoracao',
-      title: 'Eucaristia e Adoração',
-      description: 'Hinos e orações diante do Santíssimo',
+      id: 'eucaristia_missa',
+      title: 'Eucaristia e Missa',
+      description: 'Adoração, visita e ação de graças',
       icon: Icons.church_outlined,
     ),
     PrayerCategory(
       id: 'nossa_senhora',
       title: 'Nossa Senhora',
-      description: 'Devoções marianas tradicionais',
+      description: 'Rosário, Angelus e súplicas',
       icon: Icons.spa_outlined,
+    ),
+    PrayerCategory(
+      id: 'trindade_fe',
+      title: 'Trindade e Fé',
+      description: 'Credos e louvor solene',
+      icon: Icons.change_history_outlined,
     ),
     PrayerCategory(
       id: 'palavra_meditacao',
       title: 'Palavra e Meditação',
-      description: 'Evangelho, meditação diária e Salmos',
+      description: 'Evangelho, meditação e salmo',
       icon: Icons.menu_book_outlined,
     ),
     PrayerCategory(
-      id: 'profissao_fe_louvor',
-      title: 'Profissão de Fé e Louvor',
-      description: 'Símbolos da fé e cânticos de louvor',
-      icon: Icons.auto_stories_outlined,
-    ),
-    PrayerCategory(
-      id: 'santos_intercessao',
-      title: 'Santos e Intercessão',
-      description: 'Orações de intercessão e súplica',
-      icon: Icons.stars_outlined,
+      id: 'intercessao_defuntos',
+      title: 'Intercessão e Defuntos',
+      description: 'Estampas e sufrágios',
+      icon: Icons.volunteer_activism_outlined,
     ),
   ];
 
@@ -76,17 +80,17 @@ class OracoesCatalog {
     PrayerCatalogEntry(
       route: 'adoracao-e-bencao-com-o-santissimo',
       title: 'Adoração e Bênção com o Santíssimo',
-      categoryId: 'eucaristia_adoracao',
+      categoryId: 'eucaristia_missa',
     ),
     PrayerCatalogEntry(
       route: 'adoro-te-devote',
       title: 'Adoro Te Devote',
-      categoryId: 'eucaristia_adoracao',
+      categoryId: 'eucaristia_missa',
     ),
     PrayerCatalogEntry(
       route: 'angelus-regina-caeli',
       title: 'Angelus/Regina Cæli',
-      categoryId: 'oracoes_do_dia',
+      categoryId: 'nossa_senhora',
     ),
     PrayerCatalogEntry(
       route: 'comentario-do-evangelho-do-dia',
@@ -96,27 +100,27 @@ class OracoesCatalog {
     PrayerCatalogEntry(
       route: 'credo-atanasiano',
       title: 'Credo Atanasiano',
-      categoryId: 'profissao_fe_louvor',
+      categoryId: 'trindade_fe',
     ),
     PrayerCatalogEntry(
       route: 'credo',
       title: 'Credo Niceno-Constantinopolitano',
-      categoryId: 'profissao_fe_louvor',
+      categoryId: 'trindade_fe',
     ),
     PrayerCatalogEntry(
       route: 'estampa-josemaria',
       title: 'Estampa de São Josemaría',
-      categoryId: 'santos_intercessao',
+      categoryId: 'intercessao_defuntos',
     ),
     PrayerCatalogEntry(
       route: 'exame-de-consciencia-oracao',
       title: 'Exame de Consciência',
-      categoryId: 'oracoes_do_dia',
+      categoryId: 'oracoes_diarias',
     ),
     PrayerCatalogEntry(
       route: 'gratias-tibi-ago',
       title: 'Gratias tibi ago',
-      categoryId: 'oracoes_do_dia',
+      categoryId: 'eucaristia_missa',
     ),
     PrayerCatalogEntry(
       route: 'lembrai-vos',
@@ -131,17 +135,17 @@ class OracoesCatalog {
     PrayerCatalogEntry(
       route: 'oferecimento-de-obras',
       title: 'Oferecimento de Obras',
-      categoryId: 'oracoes_do_dia',
+      categoryId: 'oracoes_diarias',
     ),
     PrayerCatalogEntry(
       route: 'preces',
       title: 'Preces',
-      categoryId: 'oracoes_do_dia',
+      categoryId: 'oracoes_diarias',
     ),
     PrayerCatalogEntry(
       route: 'responso',
       title: 'Responso',
-      categoryId: 'santos_intercessao',
+      categoryId: 'intercessao_defuntos',
     ),
     PrayerCatalogEntry(
       route: 'salmo-2',
@@ -156,12 +160,12 @@ class OracoesCatalog {
     PrayerCatalogEntry(
       route: 'te-deum',
       title: 'Te Deum',
-      categoryId: 'profissao_fe_louvor',
+      categoryId: 'trindade_fe',
     ),
     PrayerCatalogEntry(
       route: 'visita-ao-santissimo',
       title: 'Visita ao Santíssimo',
-      categoryId: 'eucaristia_adoracao',
+      categoryId: 'eucaristia_missa',
     ),
   ];
 
