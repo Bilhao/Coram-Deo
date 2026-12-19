@@ -57,18 +57,27 @@ class _SettingsPageState extends State<SettingsPage> {
     });
 
     try {
-      await _cloudSyncService.uploadBackup();
-      await _loadLastBackupInfo();
+      final uploaded = await _cloudSyncService.uploadBackup();
+      if (uploaded) {
+        await _loadLastBackupInfo();
+      }
       if (mounted) {
+        final colorScheme = Theme.of(context).colorScheme;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Backup na nuvem realizado com sucesso!',
+              uploaded
+                  ? 'Backup na nuvem realizado com sucesso!'
+                  : 'Backup não enviado para proteger seus dados na nuvem (este aparelho está sem registros próprios).',
               style: TextStyle(
-                color: Theme.of(context).colorScheme.onSecondaryContainer,
+                color: uploaded
+                    ? colorScheme.onSecondaryContainer
+                    : colorScheme.onTertiaryContainer,
               ),
             ),
-            backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+            backgroundColor: uploaded
+                ? colorScheme.secondaryContainer
+                : colorScheme.tertiaryContainer,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),

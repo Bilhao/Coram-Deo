@@ -121,6 +121,16 @@ void main() {
 
         await tester.pumpAndSettle();
 
+        // Garante que o asset foi decodificado antes do hit-test no Hero
+        final element = tester.element(find.byType(SantoDoDiaPage));
+        await tester.runAsync(
+          () => precacheImage(
+            const AssetImage('assets/images/logo.png'),
+            element,
+          ),
+        );
+        await tester.pumpAndSettle();
+
         // Localiza o InkWell que envolve o Hero da imagem
         final heroFinder = find.byType(Hero);
         expect(heroFinder, findsOneWidget);

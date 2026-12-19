@@ -1,3 +1,4 @@
+import 'package:coramdeo/services/auth_service.dart';
 import 'package:coramdeo/services/cloud_sync_service.dart';
 import 'package:coramdeo/utils/base_provider.dart';
 import 'package:coramdeo/utils/constants.dart';
@@ -312,6 +313,102 @@ void main() {
 
       expect(notifyCount, equals(1));
       CloudSyncService.onDataRestored.removeListener(listener);
+    });
+
+    test('shouldExcludePrefKey filters transient caches and bulky bible arrays', () {
+      expect(CloudSyncService.shouldExcludePrefKey('liturgia_cache_2026-12-19'), isTrue);
+      expect(CloudSyncService.shouldExcludePrefKey('liturgiaDiariaTitle'), isTrue);
+      expect(CloudSyncService.shouldExcludePrefKey('santoDoDiaName'), isTrue);
+      expect(CloudSyncService.shouldExcludePrefKey('falarComDeusText'), isTrue);
+      expect(CloudSyncService.shouldExcludePrefKey('comentarioDoEvangelhoText'), isTrue);
+      expect(CloudSyncService.shouldExcludePrefKey('books.caminho.db_version'), isTrue);
+      expect(CloudSyncService.shouldExcludePrefKey(AppConstants.bibleVersesKey), isTrue);
+      expect(CloudSyncService.shouldExcludePrefKey(AppConstants.bibleVersesIdKey), isTrue);
+      expect(CloudSyncService.shouldExcludePrefKey(AppConstants.lastAutoBackupDateKey), isTrue);
+
+      expect(CloudSyncService.shouldExcludePrefKey(AppConstants.fontSizeKey), isFalse);
+      expect(CloudSyncService.shouldExcludePrefKey(AppConstants.bibleChapterKey), isFalse);
+      expect(CloudSyncService.shouldExcludePrefKey(AppConstants.bibleVersionKey), isFalse);
+      expect(CloudSyncService.shouldExcludePrefKey('exame.itensExame'), isFalse);
+      expect(CloudSyncService.shouldExcludePrefKey('livros.caminho.currentChapterId'), isFalse);
+    });
+
+    test('hasUserDataInPreferences detects additional user settings', () {
+      final service = CloudSyncService();
+
+      expect(
+        service.hasUserDataInPreferences({AppConstants.dynamicColorKey: true}),
+        isTrue,
+      );
+      expect(
+        service.hasUserDataInPreferences({AppConstants.blockExameKey: true}),
+        isTrue,
+      );
+      expect(
+        service.hasUserDataInPreferences({AppConstants.prayerLanguageKey: 'la'}),
+        isTrue,
+      );
+      expect(
+        service.hasUserDataInPreferences({AppConstants.bilingualOrderKey: 'pt_lt'}),
+        isTrue,
+      );
+      expect(
+        service.hasUserDataInPreferences({AppConstants.showOpusDeiCelebrationsKey: true}),
+        isTrue,
+      );
+      expect(
+        service.hasUserDataInPreferences({AppConstants.bibleVersionKey: 'Jerusalém'}),
+        isTrue,
+      );
+    });
+
+    test('restorePreferencesFromMap skips excluded caches and invalid numeric types', () async {
+      SharedPreferences.setMockInitialValues({
+        AppConstants.bibleVersesKey: ['versiculo antigo'],
+        AppConstants.bibleVersesIdKey: ['1'],
+      });
+      final service = CloudSyncService();
+
+      await service.restorePreferencesFromMap({
+        AppConstants.fontSizeKey: 'nao-e-numero',
+        AppConstants.colorSeedKey: 'invalido',
+        AppConstants.bibleChapterKey: 'oops',
+        'liturgia_cache_2026-12-19': '{"titulo":"Grande demais"}',
+        AppConstants.bibleVersesKey: ['versiculo 1', 'versiculo 2'],
+        AppConstants.bibleVersionKey: 'Jerusalém',
+      });
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getDouble(AppConstants.fontSizeKey), isNull);
+      expect(prefs.getInt(AppConstants.colorSeedKey), isNull);
+      expect(prefs.getInt(AppConstants.bibleChapterKey), isNull);
+      expect(prefs.getString('liturgia_cache_2026-12-19'), isNull);
+      expect(prefs.getStringList(AppConstants.bibleVersesKey), isNull);
+      expect(prefs.getStringList(AppConstants.bibleVersesIdKey), isNull);
+      expect(prefs.getString(AppConstants.bibleVersionKey), equals('Jerusalém'));
+    });
+
+    test('AuthService.needsRecentLogin protects deleteAccount on stale sessions', () {
+      final now = DateTime.utc(2026, 12, 19, 12, 0);
+
+      expect(AuthService.needsRecentLogin(null, now: now), isFalse);
+      expect(
+        AuthService.needsRecentLogin(now.subtract(const Duration(minutes: 2)), now: now),
+        isFalse,
+      );
+      expect(
+        AuthService.needsRecentLogin(now.subtract(const Duration(minutes: 4)), now: now),
+        isFalse,
+      );
+      expect(
+        AuthService.needsRecentLogin(now.subtract(const Duration(minutes: 5)), now: now),
+        isTrue,
+      );
+      // Relógio local atrasado em relação ao servidor não deve bloquear
+      expect(
+        AuthService.needsRecentLogin(now.add(const Duration(minutes: 2)), now: now),
+        isFalse,
+      );
     });
   });
 }
