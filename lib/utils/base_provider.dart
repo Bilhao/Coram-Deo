@@ -6,10 +6,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 abstract class BaseProvider extends ChangeNotifier {
   static SharedPreferences? _cachedPrefs;
   bool _isLoading = false;
+  bool _isDisposed = false;
   String? _error;
 
   bool get isLoading => _isLoading;
+  bool get isDisposed => _isDisposed;
   String? get error => _error;
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_isDisposed) {
+      super.notifyListeners();
+    }
+  }
 
   /// Get cached SharedPreferences instance to avoid repeated async calls
   static Future<SharedPreferences> getPrefs() async {

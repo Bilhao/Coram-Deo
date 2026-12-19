@@ -5,9 +5,7 @@ import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Livros {
-  Livros({required this.bookName}) {
-    initDb();
-  }
+  Livros({required this.bookName});
 
   String bookName;
 

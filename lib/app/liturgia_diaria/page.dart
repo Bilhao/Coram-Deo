@@ -1,4 +1,5 @@
 import 'package:coramdeo/app/app_provider.dart';
+import 'package:coramdeo/widgets/offline_status_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:coramdeo/app/liturgia_diaria/provider.dart';
 import 'package:provider/provider.dart';
@@ -32,26 +33,6 @@ class _LiturgiaDiariaPageState extends State<LiturgiaDiariaPage> {
   Widget build(BuildContext context) {
     return Consumer2<LiturgiaDiariaProvider, AppProvider>(
       builder: (context, provider, fs, child) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (provider.error != null) {
-            showDialog(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text("Erro de Conexão"),
-                content: const Text("Não foi possível conectar ao servidor para carregar a Liturgia Diária. Verifique sua conexão com a internet."),
-                actions: <Widget>[
-                  TextButton(
-                    child: const Text('OK'),
-                    onPressed: () {
-                      provider.clearError();
-                      Navigator.of(context).pop();
-                    },
-                  ),
-                ],
-              ),
-            );
-          }
-        });
         return Scaffold(
           appBar: AppBar(
             title: const Text("Liturgia Diária", maxLines: 2, style: TextStyle(fontSize: 20)),
@@ -94,6 +75,20 @@ class _LiturgiaDiariaPageState extends State<LiturgiaDiariaPage> {
                       ),
                     )
                   : SafeArea(
+                  child: Column(
+                    children: [
+                      if (provider.error != null)
+                        OfflineStatusBanner(
+                          message: 'Sem conexão · leitura salva',
+                          onRetry: () => provider.changeDate(
+                            provider.day,
+                            provider.month,
+                            year: provider.year,
+                            forceRefresh: true,
+                          ),
+                          onDismiss: provider.clearError,
+                        ),
+                      Expanded(
                   child: SelectionArea(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 15),
@@ -209,6 +204,9 @@ class _LiturgiaDiariaPageState extends State<LiturgiaDiariaPage> {
                         ),
                       ),
                     ),
+                  ),
+                ),
+                    ],
                   ),
                 ),
         );

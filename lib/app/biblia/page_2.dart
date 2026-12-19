@@ -1,7 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:coramdeo/app/biblia/widgets/bible_version_bottom_sheet.dart';
 import 'package:coramdeo/app/app_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:coramdeo/app/biblia/data.dart';
 import 'package:coramdeo/app/biblia/provider.dart';
 import 'package:provider/provider.dart';
 
@@ -13,7 +14,6 @@ class BibliaPage2 extends StatefulWidget {
 }
 
 class _BibliaPage2State extends State<BibliaPage2> {
-  final Biblia dbHelper = Biblia();
   final ScrollController _scrollController = ScrollController();
 
   String _lastBook = '';
@@ -38,12 +38,17 @@ class _BibliaPage2State extends State<BibliaPage2> {
             }
           });
         }
+        final verseCount = math.min(
+          provider.versesId.length,
+          provider.verses.length,
+        );
+        final verseNumberFontSize = math.max(11.0, fs.fontSize - 4);
         return Scaffold(
           appBar: AppBar(
             title: Text(
               provider.book,
               maxLines: 2,
-              style: TextStyle(fontSize: 20),
+              style: const TextStyle(fontSize: 20),
             ),
             actions: [
               IconButton(
@@ -54,10 +59,12 @@ class _BibliaPage2State extends State<BibliaPage2> {
                 },
               ),
               IconButton(
+                tooltip: 'Diminuir fonte',
                 onPressed: fs.decreaseFontSize,
                 icon: const Icon(Icons.remove),
               ),
               IconButton(
+                tooltip: 'Aumentar fonte',
                 onPressed: fs.increaseFontSize,
                 icon: const Icon(Icons.add),
               ),
@@ -87,7 +94,7 @@ class _BibliaPage2State extends State<BibliaPage2> {
                               height: 15,
                               color: Colors.transparent,
                             ),
-                            for (int i = 0; i < provider.versesId.length; i++)
+                            for (int i = 0; i < verseCount; i++)
                               Container(
                                 padding: const EdgeInsets.only(bottom: 10.0),
                                 child: Text.rich(
@@ -96,7 +103,7 @@ class _BibliaPage2State extends State<BibliaPage2> {
                                       TextSpan(
                                         text: "${provider.versesId[i]}.  ",
                                         style: TextStyle(
-                                          fontSize: fs.fontSize - 4,
+                                          fontSize: verseNumberFontSize,
                                           fontWeight: FontWeight.w200,
                                         ),
                                       ),
@@ -133,8 +140,8 @@ class _BibliaPage2State extends State<BibliaPage2> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         IconButton(
-                          onPressed:
-                              provider.bookId == 1 && provider.chapter == 1
+                          tooltip: 'Capítulo anterior',
+                          onPressed: provider.isFirstChapterOfBible
                               ? null
                               : () {
                                   provider.goToPreviousChapter();
@@ -153,8 +160,8 @@ class _BibliaPage2State extends State<BibliaPage2> {
                           textAlign: TextAlign.center,
                         ),
                         IconButton(
-                          onPressed:
-                              provider.bookId == 73 && provider.chapter == 22
+                          tooltip: 'Próximo capítulo',
+                          onPressed: provider.isLastChapterOfBible
                               ? null
                               : () {
                                   provider.goToNextChapter();

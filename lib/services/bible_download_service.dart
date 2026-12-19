@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:coramdeo/utils/constants.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart';
@@ -23,9 +24,11 @@ class BibleDownloadService {
 
     try {
       final request = http.Request('GET', Uri.parse(downloadUrl));
-      request.headers['User-Agent'] = 'CoramDeo/1.0.1 (Android)';
+      request.headers['User-Agent'] = AppConstants.userAgent;
       request.headers['Accept'] = '*/*';
-      final response = await _client.send(request);
+      final response = await _client
+          .send(request)
+          .timeout(AppConstants.downloadTimeout);
 
       if (response.statusCode != 200) {
         debugPrint('Erro ao baixar base bíblica: HTTP ${response.statusCode}');

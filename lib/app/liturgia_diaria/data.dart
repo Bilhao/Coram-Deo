@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:coramdeo/utils/constants.dart';
 import 'package:http/http.dart' as http;
 
 class LiturgiaDiaria {
@@ -10,13 +11,17 @@ class LiturgiaDiaria {
     String formatedMonth = month.toString().padLeft(2, "0");
     String formatedYear = (year ?? DateTime.now().year).toString();
     try {
-      var response = await http.get(
-        Uri.parse('https://liturgia.up.railway.app/$formatedDay-$formatedMonth-$formatedYear'),
-        headers: {
-          'User-Agent': 'CoramDeo/1.0.1 (Android)',
-          'Accept': 'application/json',
-        },
-      );
+      var response = await http
+          .get(
+            Uri.parse(
+              'https://liturgia.up.railway.app/$formatedDay-$formatedMonth-$formatedYear',
+            ),
+            headers: {
+              'User-Agent': AppConstants.userAgent,
+              'Accept': 'application/json',
+            },
+          )
+          .timeout(AppConstants.httpTimeout);
       if (response.statusCode == 200) {
         data = jsonDecode(response.body);
         if (data.containsKey('error')) {

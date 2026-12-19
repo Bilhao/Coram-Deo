@@ -4,7 +4,6 @@ import 'package:coramdeo/app/plano_de_vida/data.dart';
 import 'package:coramdeo/app/plano_de_vida/provider.dart';
 import 'package:coramdeo/services/auth_service.dart';
 import 'package:coramdeo/utils/constants.dart';
-import 'package:coramdeo/utils/notification.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -110,14 +109,28 @@ class CloudSyncService {
     // Tema ou cor alterados
     final theme = prefs[AppConstants.themeKey];
     if (theme is String && theme != AppConstants.defaultTheme) return true;
+    final dynamicColor = prefs[AppConstants.dynamicColorKey];
+    if (dynamicColor is bool && dynamicColor != AppConstants.defaultDynamicColor) return true;
     final colorSeed = prefs[AppConstants.colorSeedKey];
     if (colorSeed is num && colorSeed.toInt() != AppConstants.defaultColorSeed) return true;
 
-    // Progresso bíblico
+    // Privacidade, idioma e calendário
+    final blockExame = prefs[AppConstants.blockExameKey];
+    if (blockExame is bool && blockExame != AppConstants.defaultBlockExame) return true;
+    final prayerLanguage = prefs[AppConstants.prayerLanguageKey];
+    if (prayerLanguage is String && prayerLanguage != AppConstants.defaultPrayerLanguage) return true;
+    final bilingualOrder = prefs[AppConstants.bilingualOrderKey];
+    if (bilingualOrder is String && bilingualOrder != AppConstants.defaultBilingualOrder) return true;
+    final showOpusDei = prefs[AppConstants.showOpusDeiCelebrationsKey];
+    if (showOpusDei is bool && showOpusDei != AppConstants.defaultShowOpusDeiCelebrations) return true;
+
+    // Progresso e versão bíblica
     final chapter = prefs[AppConstants.bibleChapterKey];
     final bookId = prefs[AppConstants.bibleBookIdKey];
     if (chapter is num && chapter.toInt() > 1) return true;
     if (bookId is num && bookId.toInt() > 1) return true;
+    final bibleVersion = prefs[AppConstants.bibleVersionKey];
+    if (bibleVersion is String && bibleVersion != AppConstants.defaultBibleVersion) return true;
 
     // Progresso em livros espirituais
     for (final key in prefs.keys) {
@@ -134,31 +147,13 @@ class CloudSyncService {
   Future<bool> hasLocalPreferencesUserData() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-
-      final favs = prefs.getStringList(AppConstants.favoritePrayersKey);
-      if (favs != null && favs.isNotEmpty) return true;
-
-      final exame = prefs.getString('exame.itensExame');
-      if (exame != null && exame.trim().isNotEmpty && exame != '{}') return true;
-
-      final fontSize = prefs.getDouble(AppConstants.fontSizeKey);
-      if (fontSize != null && fontSize != AppConstants.defaultFontSize) return true;
-
-      final theme = prefs.getString(AppConstants.themeKey);
-      if (theme != null && theme != AppConstants.defaultTheme) return true;
-      final colorSeed = prefs.getInt(AppConstants.colorSeedKey);
-      if (colorSeed != null && colorSeed != AppConstants.defaultColorSeed) return true;
-
-      final chapter = prefs.getInt(AppConstants.bibleChapterKey);
-      final bookId = prefs.getInt(AppConstants.bibleBookIdKey);
-      if ((chapter != null && chapter > 1) || (bookId != null && bookId > 1)) return true;
-
+      final map = <String, dynamic>{};
       for (final key in prefs.getKeys()) {
-        if (key.startsWith('livros.') && key.endsWith('.currentChapterId')) {
-          final ch = prefs.getInt(key);
-          if (ch != null && ch > 0) return true;
+        if (!shouldExcludePrefKey(key)) {
+          map[key] = prefs.get(key);
         }
       }
+      return hasUserDataInPreferences(map);
     } catch (e) {
       debugPrint('CloudSyncService: Erro ao verificar preferências locais: $e');
     }
@@ -262,16 +257,35 @@ class CloudSyncService {
         return;
       }
 
-      await uploadBackup();
-      await prefs.setString(AppConstants.lastAutoBackupDateKey, todayStr);
-      debugPrint('CloudSyncService: Backup automático diário concluído com sucesso.');
+      final uploaded = await uploadBackup();
+      if (uploaded) {
+        await prefs.setString(AppConstants.lastAutoBackupDateKey, todayStr);
+        debugPrint(
+          'CloudSyncService: Backup automático diário concluído com sucesso.',
+        );
+      }
     } catch (e) {
       debugPrint('CloudSyncService: Falha silenciosa no backup automático: $e');
     }
   }
 
-  /// Faz upload de todos os dados locais para a nuvem Firestore
-  Future<void> uploadBackup({bool force = false}) async {
+  /// Indica se uma chave de SharedPreferences é cache transitório e não deve ir para a nuvem.
+  @visibleForTesting
+  static bool shouldExcludePrefKey(String key) {
+    return key.startsWith('liturgiaDiaria') ||
+        key.startsWith('liturgia_cache_') ||
+        key.startsWith('comentarioDoEvangelho') ||
+        key.startsWith('falarComDeus') ||
+        key.startsWith('santoDoDia') ||
+        key.endsWith('.db_version') ||
+        key == AppConstants.bibleVersesKey ||
+        key == AppConstants.bibleVersesIdKey ||
+        key == AppConstants.lastAutoBackupDateKey;
+  }
+
+  /// Faz upload de todos os dados locais para a nuvem Firestore.
+  /// Retorna `true` quando o backup foi salvo e `false` se a trava de segurança impediu a sobrescrita.
+  Future<bool> uploadBackup({bool force = false}) async {
     final user = _authService.currentUser;
     if (user == null) {
       throw Exception('Você precisa estar autenticado para realizar o backup na nuvem.');
@@ -282,7 +296,7 @@ class CloudSyncService {
       throw Exception('Não foi possível obter a referência de backup.');
     }
 
-    // 1. Coleta SharedPreferences
+    // 1. Coleta SharedPreferences (sem caches transitórios ou textos bíblicos volumosos)
     final prefs = await SharedPreferences.getInstance();
     final allPrefs = <String, dynamic>{};
 
@@ -308,16 +322,8 @@ class CloudSyncService {
     };
     allPrefs.addAll(defaultSettings);
 
-    for (var key in prefs.getKeys()) {
-      // Ignora chaves transitórias ou caches diários de rede
-      if (key.startsWith('liturgiaDiaria') ||
-          key.startsWith('comentarioDoEvangelho') ||
-          key.startsWith('falarComDeus') ||
-          key.startsWith('santoDoDia') ||
-          key.endsWith('.db_version') ||
-          key == AppConstants.lastAutoBackupDateKey) {
-        continue;
-      }
+    for (final key in prefs.getKeys()) {
+      if (shouldExcludePrefKey(key)) continue;
 
       final value = prefs.get(key);
       if (value is String || value is int || value is bool || value is double) {
@@ -327,18 +333,14 @@ class CloudSyncService {
       }
     }
 
-    // 2. Coleta dados do Plano de Vida do SQLite
-    List<Map<String, dynamic>> planoData = [];
-    try {
-      final db = await _planoDeVidaDb.initDb();
-      planoData = await db.query('data');
-    } catch (e) {
-      debugPrint('Erro ao ler plano_de_vida.db: $e');
-    }
+    // 2. Coleta dados do Plano de Vida do SQLite (aborta o upload se falhar para não sobrescrever com lista vazia)
+    final db = await _planoDeVidaDb.initDb();
+    final planoData = await db.query('data');
 
     // Trava de segurança absoluta: NUNCA sobrescrever backup na nuvem com dados locais virgens/vazios
     if (!force) {
-      final localHasData = await hasLocalUserData();
+      final localHasData =
+          hasUserDataInPlano(planoData) || hasUserDataInPreferences(allPrefs);
       if (!localHasData) {
         final cloudInfo = await getLastBackupInfo();
         if (cloudInfo != null) {
@@ -348,7 +350,7 @@ class CloudSyncService {
             debugPrint(
                 'CloudSyncService: TRAVA DE SEGURANÇA ATIVADA! '
                 'Abortando upload de dados locais padrão para evitar sobrescrever o backup existente na nuvem.');
-            return;
+            return false;
           }
         }
       }
@@ -366,6 +368,7 @@ class CloudSyncService {
 
     // 4. Salva no Firestore
     await docRef.set(backupPayload, SetOptions(merge: false));
+    return true;
   }
 
   /// Sanitiza registros do Plano de Vida garantindo colunas válidas e tipos SQLite estritos.
@@ -397,20 +400,36 @@ class CloudSyncService {
   /// Restaura com coerção estrita de tipos para SharedPreferences.
   Future<void> restorePreferencesFromMap(Map<String, dynamic> restoredPrefs) async {
     final prefs = await SharedPreferences.getInstance();
-    for (var key in restoredPrefs.keys) {
+    var biblePositionChanged = false;
+
+    for (final key in restoredPrefs.keys) {
+      if (shouldExcludePrefKey(key)) continue;
+
       final value = restoredPrefs[key];
       if (value == null) continue;
 
+      if (key == AppConstants.bibleBookIdKey ||
+          key == AppConstants.bibleBookKey ||
+          key == AppConstants.bibleChapterKey ||
+          key == AppConstants.bibleTestamentKey ||
+          key == AppConstants.bibleVersionKey) {
+        biblePositionChanged = true;
+      }
+
       if (key == AppConstants.fontSizeKey ||
-          (key.toLowerCase().contains('fontsize') && value is num)) {
-        await prefs.setDouble(key, (value as num).toDouble());
+          key.toLowerCase().contains('fontsize')) {
+        if (value is num) {
+          await prefs.setDouble(key, value.toDouble());
+        }
       } else if (key == AppConstants.colorSeedKey ||
           key == AppConstants.bibleBookIdKey ||
           key == AppConstants.bibleChapterKey ||
           key.endsWith('currentChapterId') ||
-          (key.endsWith('Id') && value is num) ||
-          (key.endsWith('id') && value is num)) {
-        await prefs.setInt(key, (value as num).toInt());
+          key.endsWith('Id') ||
+          key.endsWith('id')) {
+        if (value is num) {
+          await prefs.setInt(key, value.toInt());
+        }
       } else if (key == AppConstants.dynamicColorKey ||
           key == AppConstants.blockExameKey ||
           key == AppConstants.biometricKey ||
@@ -449,6 +468,12 @@ class CloudSyncService {
         await prefs.setString(key, json.encode(value));
       }
     }
+
+    // Evita exibir versículos antigos em cache após restaurar livro/capítulo/versão
+    if (biblePositionChanged) {
+      await prefs.remove(AppConstants.bibleVersesKey);
+      await prefs.remove(AppConstants.bibleVersesIdKey);
+    }
   }
 
   /// Restaura os dados da nuvem para o armazenamento local
@@ -471,35 +496,37 @@ class CloudSyncService {
     final data = snapshot.data()!;
 
     // 1. Restaura SharedPreferences
-    if (data.containsKey('preferences')) {
-      final restoredPrefs = Map<String, dynamic>.from(data['preferences'] as Map);
+    final rawPrefs = data['preferences'];
+    if (rawPrefs is Map) {
+      final restoredPrefs = Map<String, dynamic>.from(rawPrefs);
       await restorePreferencesFromMap(restoredPrefs);
     }
 
-    // 2. Restaura dados do Plano de Vida no SQLite
-    if (data.containsKey('plano_de_vida')) {
-      await _planoDeVidaDb.ensureWeekdaysColumn();
-      final db = await _planoDeVidaDb.initDb();
+    // 2. Restaura dados do Plano de Vida no SQLite (apenas se houver registros válidos)
+    final rawPlano = data['plano_de_vida'];
+    if (rawPlano is List) {
+      final sanitizedRows = sanitizePlanoRows(rawPlano);
+      if (sanitizedRows.isNotEmpty) {
+        await _planoDeVidaDb.ensureWeekdaysColumn();
+        final db = await _planoDeVidaDb.initDb();
 
-      final sanitizedRows = sanitizePlanoRows(data['plano_de_vida'] as List);
-      await db.transaction((txn) async {
-        await txn.delete('data');
-        for (var row in sanitizedRows) {
-          await txn.insert(
-            'data',
-            row,
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+        await db.transaction((txn) async {
+          await txn.delete('data');
+          for (final row in sanitizedRows) {
+            await txn.insert(
+              'data',
+              row,
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+        });
+
+        // 3. Reagenda notificações diretamente do SQLite sem instanciar provider
+        try {
+          await PlanoDeVidaProvider.rescheduleSavedNotifications(_planoDeVidaDb);
+        } catch (e) {
+          debugPrint('Erro ao reagendar notificações pós-restauração: $e');
         }
-      });
-
-      // 3. Reagenda notificações
-      try {
-        await Notifier.verifyNotificationPermission();
-        final provider = PlanoDeVidaProvider();
-        await provider.rescheduleAllNotifications();
-      } catch (e) {
-        debugPrint('Erro ao reagendar notificações pós-restauração: $e');
       }
     }
 

@@ -29,6 +29,7 @@ class AppConstants {
   static const String prayerLanguageKey = 'oracoes.language';
   static const String bilingualOrderKey = 'oracoes.bilingual_order';
   static const String openInBilingualModeKey = 'oracoes.open_bilingual';
+  static const String prayersViewModeKey = 'oracoes.view_mode';
 
   // Calendar preferences
   static const String showOpusDeiCelebrationsKey = 'calendario.show_opus_dei';
@@ -53,6 +54,11 @@ class AppConstants {
   static const String defaultBook = 'Gênesis';
   static const int defaultChapter = 1;
   static const String defaultBibleVersion = 'Ave Maria';
+
+  // Network settings
+  static const String userAgent = 'CoramDeo/1.0.6 (Android)';
+  static const Duration httpTimeout = Duration(seconds: 12);
+  static const Duration downloadTimeout = Duration(seconds: 60);
 
   // Notification settings
   static const String notificationChannelId = 'lembretes';

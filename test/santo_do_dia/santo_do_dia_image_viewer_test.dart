@@ -121,6 +121,16 @@ void main() {
 
         await tester.pumpAndSettle();
 
+        // Garante que o asset foi decodificado antes do hit-test no Hero
+        final element = tester.element(find.byType(SantoDoDiaPage));
+        await tester.runAsync(
+          () => precacheImage(
+            const AssetImage('assets/images/logo.png'),
+            element,
+          ),
+        );
+        await tester.pumpAndSettle();
+
         // Localiza o InkWell que envolve o Hero da imagem
         final heroFinder = find.byType(Hero);
         expect(heroFinder, findsOneWidget);
@@ -134,7 +144,7 @@ void main() {
         // Garante que o elemento está visível e realiza toque para abrir tela cheia
         await tester.ensureVisible(heroFinder);
         await tester.pumpAndSettle();
-        await tester.tap(heroFinder, warnIfMissed: false);
+        await tester.tap(heroFinder);
         await tester.pumpAndSettle();
 
         expect(find.byType(SaintFullscreenViewer), findsOneWidget);
@@ -147,7 +157,7 @@ void main() {
 
         // Realiza toque longo na imagem
         await tester.ensureVisible(heroFinder);
-        await tester.longPress(heroFinder, warnIfMissed: false);
+        await tester.longPress(heroFinder);
         await tester.pumpAndSettle();
 
         // BottomSheet deve estar visível com todas as ações

@@ -32,6 +32,8 @@ class BibleProvider extends BaseProvider {
   List<String> _oldBooks = [];
   List<String> _newBooks = [];
   int _chapter = AppConstants.defaultChapter;
+  int _lastBookId = 73;
+  int _lastChapterOfLastBook = 22;
   final Map<String, List<int>> _bookChapters = {};
   List<String> _versesId = [];
   List<String> _verses = [];
@@ -42,6 +44,11 @@ class BibleProvider extends BaseProvider {
   List<String> get oldBooks => _oldBooks;
   List<String> get newBooks => _newBooks;
   int get chapter => _chapter;
+  int get lastBookId => _lastBookId;
+  int get lastChapterOfLastBook => _lastChapterOfLastBook;
+  bool get isFirstChapterOfBible => _bookId <= 1 && _chapter <= 1;
+  bool get isLastChapterOfBible =>
+      _bookId >= _lastBookId && _chapter >= _lastChapterOfLastBook;
   Map<String, List<int>> get bookChapters => _bookChapters;
   List<String> get versesId => _versesId;
   List<String> get verses => _verses;
@@ -186,19 +193,24 @@ class BibleProvider extends BaseProvider {
         _book = 'Gênesis';
       }
 
-      // Load saved verses or fetch them if not cached
-      final prefs = await BaseProvider.getPrefs();
-      _versesId =
-          prefs.getStringList(AppConstants.bibleVersesIdKey) ??
-          await dbHelper.getVersesId(_book, _chapter);
-      _verses =
-          prefs.getStringList(AppConstants.bibleVersesKey) ??
-          await dbHelper.getVerses(_book, _chapter);
+      // Load canonical boundary metadata for current version
+      await _refreshBibleBounds();
+
+      // Always fetch verses from the active SQLite database so restored or
+      // version-switched preferences never display stale cached verses.
+      _versesId = await dbHelper.getVersesId(_book, _chapter);
+      _verses = await dbHelper.getVerses(_book, _chapter);
 
       return true;
     }, errorContext: 'Loading Bible data');
 
     setLoading(false);
+  }
+
+  Future<void> _refreshBibleBounds() async {
+    _lastBookId = await dbHelper.getLastBookId();
+    final lastBookName = await dbHelper.getBookById(_lastBookId);
+    _lastChapterOfLastBook = await dbHelper.getLastChapterOfBook(lastBookName);
   }
 
   Future<void> setBibleVersion(String version) async {
@@ -226,6 +238,8 @@ class BibleProvider extends BaseProvider {
 
       // Clear chapters cache to force reload with new book names
       _bookChapters.clear();
+
+      await _refreshBibleBounds();
 
       // Reload current chapter in new version
       _versesId = await dbHelper.getVersesId(_book, _chapter);
@@ -283,7 +297,7 @@ class BibleProvider extends BaseProvider {
           book: _book,
           chapter: _chapter + 1,
         );
-      } else if (_bookId < 73) {
+      } else if (_bookId < _lastBookId) {
         String newBook = await dbHelper.getBookById(_bookId + 1);
         await updateValues(
           testament: _bookId + 1 > 46 ? "New" : "Old",

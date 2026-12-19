@@ -57,18 +57,27 @@ class _SettingsPageState extends State<SettingsPage> {
     });
 
     try {
-      await _cloudSyncService.uploadBackup();
-      await _loadLastBackupInfo();
+      final uploaded = await _cloudSyncService.uploadBackup();
+      if (uploaded) {
+        await _loadLastBackupInfo();
+      }
       if (mounted) {
+        final colorScheme = Theme.of(context).colorScheme;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Backup na nuvem realizado com sucesso!',
+              uploaded
+                  ? 'Backup na nuvem realizado com sucesso!'
+                  : 'Backup não enviado para proteger seus dados na nuvem (este aparelho está sem registros próprios).',
               style: TextStyle(
-                color: Theme.of(context).colorScheme.onSecondaryContainer,
+                color: uploaded
+                    ? colorScheme.onSecondaryContainer
+                    : colorScheme.onTertiaryContainer,
               ),
             ),
-            backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+            backgroundColor: uploaded
+                ? colorScheme.secondaryContainer
+                : colorScheme.tertiaryContainer,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
@@ -275,7 +284,6 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    int newcolorSeed = 0;
     return Consumer<AppProvider>(
       builder: (context, appProvider, child) {
         return Scaffold(
@@ -367,9 +375,10 @@ class _SettingsPageState extends State<SettingsPage> {
                         color: Color(appProvider.colorSeed),
                         onSelectFocus: false,
                         onSelect: () {
+                          int newcolorSeed = appProvider.colorSeed;
                           showDialog(
                             context: context,
-                            builder: (context) => AlertDialog(
+                            builder: (dialogContext) => AlertDialog(
                               title: const Text('Selecione uma cor'),
                               content: SingleChildScrollView(
                                 child: ColorPicker(
@@ -390,12 +399,16 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                               actions: [
                                 TextButton(
+                                  child: const Text('Cancelar'),
+                                  onPressed: () => Navigator.pop(dialogContext),
+                                ),
+                                TextButton(
                                   child: const Text('Confirmar'),
                                   onPressed: () {
                                     setState(() {
                                       appProvider.changeColorSeed(newcolorSeed);
                                     });
-                                    Navigator.pop(context);
+                                    Navigator.pop(dialogContext);
                                   },
                                 ),
                               ],
