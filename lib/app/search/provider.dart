@@ -1,5 +1,6 @@
 import 'package:coramdeo/app/biblia/data.dart';
 import 'package:coramdeo/app/livros/data.dart';
+import 'package:coramdeo/app/oracoes/catalog.dart';
 import 'package:coramdeo/app/search/model.dart';
 import 'package:coramdeo/utils/base_provider.dart';
 import 'package:coramdeo/utils/constants.dart';
@@ -28,30 +29,7 @@ class SearchProvider extends BaseProvider {
     'via_sacra_livro',
   ];
 
-  Map<String, String> get prayers => Map.unmodifiable(_prayers);
-
-  // Mapa de orações (rota -> título) em ordem alfabética (espelha OracoesPage).
-  final Map<String, String> _prayers = const {
-    'adoracao-e-bencao-com-o-santissimo':
-        'Adoração e Bênção com o Santíssimo',
-    'adoro-te-devote': 'Adoro Te Devote',
-    'angelus-regina-caeli': 'Angelus/Regina Cæli',
-    'comentario-do-evangelho-do-dia': 'Comentário do Evangelho do dia',
-    'credo-atanasiano': 'Credo Atanasiano',
-    'credo': 'Credo Niceno-Constantinopolitano',
-    'estampa-josemaria': 'Estampa de São Josemaría',
-    'exame-de-consciencia-oracao': 'Exame de Consciência',
-    'gratias-tibi-ago': 'Gratias tibi ago',
-    'lembrai-vos': 'Lembrai-Vos',
-    'falar-com-deus': 'Meditação Diária do Falar com Deus',
-    'oferecimento-de-obras': 'Oferecimento de Obras',
-    'preces': 'Preces',
-    'responso': 'Responso',
-    'salmo-2': 'Salmo 2',
-    'santo-rosario': 'Santo Rosário',
-    'te-deum': 'Te Deum',
-    'visita-ao-santissimo': 'Visita ao Santíssimo',
-  };
+  Map<String, String> get prayers => OracoesCatalog.routeToName;
 
   Future<void> search(String query) async {
     final trimmed = query.trim();
@@ -171,7 +149,7 @@ class SearchProvider extends BaseProvider {
     final normalizedQuery = normalizeForSearch(query);
     final found = <SearchResult>[];
 
-    _prayers.forEach((route, title) {
+    prayers.forEach((route, title) {
       if (normalizeForSearch(title).contains(normalizedQuery)) {
         found.add(
           SearchResult(

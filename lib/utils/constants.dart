@@ -29,6 +29,7 @@ class AppConstants {
   static const String prayerLanguageKey = 'oracoes.language';
   static const String bilingualOrderKey = 'oracoes.bilingual_order';
   static const String openInBilingualModeKey = 'oracoes.open_bilingual';
+  static const String prayersViewModeKey = 'oracoes.view_mode';
 
   // Calendar preferences
   static const String showOpusDeiCelebrationsKey = 'calendario.show_opus_dei';

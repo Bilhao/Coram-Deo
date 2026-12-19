@@ -231,18 +231,20 @@ void main() {
       await tester.pumpWidget(buildTestApp(const OracoesPage()));
       await tester.pumpAndSettle();
 
-      // Expand the "Todas" ExpansionTile
-      await tester.tap(find.text('Todas'));
-      await tester.pumpAndSettle();
+      // First prayer is visible immediately on the Todas tab.
+      expect(find.text('Adoração e Bênção com o Santíssimo'), findsOneWidget);
 
-      // Drag up to reveal items at the bottom of the list
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, -1000),
+      // Scroll the lazy CustomScrollView to reveal items further down the list.
+      await tester.scrollUntilVisible(
+        find.text('Responso'),
+        300,
+        scrollable: find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Adoração e Bênção com o Santíssimo'), findsOneWidget);
       expect(find.text('Responso'), findsOneWidget);
     });
 
