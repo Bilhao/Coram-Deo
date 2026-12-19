@@ -58,7 +58,6 @@ class BibleVersionBottomSheet extends StatelessWidget {
                 Flexible(
                   child: ListView.separated(
                     shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
                     itemCount: provider.availableBibleVersions.length,
                     separatorBuilder: (context, index) =>
                         const Divider(height: 1, indent: 20, endIndent: 20),

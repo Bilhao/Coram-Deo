@@ -17,7 +17,7 @@ class LiturgiaDiaria {
               'https://liturgia.up.railway.app/$formatedDay-$formatedMonth-$formatedYear',
             ),
             headers: {
-              'User-Agent': 'CoramDeo/1.0.1 (Android)',
+              'User-Agent': AppConstants.userAgent,
               'Accept': 'application/json',
             },
           )

@@ -6,14 +6,6 @@ import 'package:flutter/services.dart';
 class BookIndexProvider extends BaseProvider {
   final String bookName;
 
-  bool _isDisposed = false;
-
-  @override
-  void dispose() {
-    _isDisposed = true;
-    super.dispose();
-  }
-
   final List<int>? initialPoints;
   final String? initialTitle;
 
@@ -45,7 +37,7 @@ class BookIndexProvider extends BaseProvider {
   String get imagePath => "assets/images/capas_livros/$bookName.jpg";
 
   Future<void> _initialize() async {
-    if (_isDisposed) return;
+    if (isDisposed) return;
     setLoading(true);
 
     await safeAsync(() async {
