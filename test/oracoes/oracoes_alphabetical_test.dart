@@ -39,15 +39,10 @@ void main() {
       await tester.pumpWidget(buildTestApp(const OracoesPage()));
       await tester.pumpAndSettle();
 
-      // Expand the "Todas" ExpansionTile
-      await tester.tap(find.text('Todas'));
-      await tester.pumpAndSettle();
-
-      // Collect all prayer ListTile widgets under "Todas"
+      // Tab "Todas" displays all prayers immediately in alphabetical order.
       final listTiles = tester.widgetList<ListTile>(find.byType(ListTile));
       final titles = listTiles
           .map((tile) => ((tile.title as Text).data ?? ''))
-          .where((t) => t != 'Favoritas' && t != 'Todas')
           .toList();
 
       expect(titles.length, 18);
