@@ -127,43 +127,91 @@ class AuthService {
     }
   }
 
-  /// Exclui permanentemente a conta do usuário e seus dados de backup na nuvem
+  static const Duration _recentLoginWindow = Duration(minutes: 4);
+
+  /// Indica se a sessão atual é antiga demais para operações sensíveis (ex.: excluir conta).
+  @visibleForTesting
+  static bool needsRecentLogin(DateTime? lastSignInTime, {DateTime? now}) {
+    if (lastSignInTime == null) return false;
+    final reference = (now ?? DateTime.now()).toUtc();
+    final elapsed = reference.difference(lastSignInTime.toUtc());
+    return !elapsed.isNegative && elapsed > _recentLoginWindow;
+  }
+
+  /// Exclui permanentemente a conta do usuário e seus dados de backup na nuvem.
   Future<void> deleteAccount() async {
     final user = currentUser;
     if (user == null) {
       throw Exception('Nenhum usuário conectado para excluir a conta.');
     }
 
-    // 1. Exclui documentos de backup no Firestore
-    try {
-      final docRef = FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .collection('backup')
-          .doc('data');
-      await docRef.delete();
-    } catch (e) {
-      debugPrint('Erro ao excluir dados do Firestore: $e');
+    // 1. Verifica antes de tocar no Firestore se a sessão é recente
+    if (needsRecentLogin(user.metadata.lastSignInTime)) {
+      throw Exception(
+        'Por motivos de segurança, saia e faça login novamente antes de excluir sua conta.',
+      );
     }
 
-    // 2. Exclui conta do Firebase Auth
+    final docRef = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('backup')
+        .doc('data');
+
+    // 2. Guarda cópia em memória para restaurar caso user.delete() falhe (ex.: relógio dessincronizado)
+    Map<String, dynamic>? backupSnapshot;
+    var deletedBackup = false;
+    try {
+      final snap = await docRef.get();
+      if (snap.exists && snap.data() != null) {
+        backupSnapshot = Map<String, dynamic>.from(snap.data()!);
+      }
+      if (snap.exists) {
+        await docRef.delete();
+        deletedBackup = true;
+      }
+    } catch (e) {
+      debugPrint('Erro ao excluir dados do Firestore: $e');
+      rethrow;
+    }
+
+    // 3. Exclui conta do Firebase Auth
     try {
       await user.delete();
     } on FirebaseAuthException catch (e) {
+      await _restoreBackupOnDeleteFailure(docRef, backupSnapshot, deletedBackup);
       if (e.code == 'requires-recent-login') {
         throw Exception(
           'Por motivos de segurança, saia e faça login novamente antes de excluir sua conta.',
         );
       }
       rethrow;
+    } catch (_) {
+      await _restoreBackupOnDeleteFailure(docRef, backupSnapshot, deletedBackup);
+      rethrow;
     }
 
-    // 3. Desconecta da conta Google se aplicável
+    // 4. Desconecta da conta Google se aplicável
     try {
       if (await _googleSignIn.isSignedIn()) {
         await _googleSignIn.signOut();
       }
     } catch (_) {}
+  }
+
+  Future<void> _restoreBackupOnDeleteFailure(
+    DocumentReference<Map<String, dynamic>> docRef,
+    Map<String, dynamic>? backupSnapshot,
+    bool deletedBackup,
+  ) async {
+    if (!deletedBackup || backupSnapshot == null) return;
+    try {
+      await docRef.set(backupSnapshot);
+    } catch (restoreError) {
+      debugPrint(
+        'Erro ao restaurar backup após falha na exclusão da conta: $restoreError',
+      );
+    }
   }
 }
 

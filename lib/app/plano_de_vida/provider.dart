@@ -522,37 +522,61 @@ class PlanoDeVidaProvider extends BaseProvider {
     return years;
   }
 
+  /// Reagenda notificações diretamente a partir do SQLite, sem instanciar um provider.
+  static Future<void> rescheduleSavedNotifications([PlanoDeVida? db]) async {
+    final database = db ?? PlanoDeVida();
+    final notificationTitles = await database.getTitleisNotification();
+    final selectedTitles = await database.getTitleisSelected();
+    final timesByTitle = await database.getTitleAndNotificationTimes();
+
+    for (final title in notificationTitles) {
+      if (!selectedTitles.contains(title)) continue;
+      await _scheduleTimesForTitle(
+        database,
+        title,
+        timesByTitle[title] ?? '',
+      );
+    }
+  }
+
+  static Future<void> _scheduleTimesForTitle(
+    PlanoDeVida database,
+    String title,
+    String timesString,
+  ) async {
+    if (timesString.isEmpty) return;
+
+    for (final timeStr in timesString.split(',')) {
+      final trimmed = timeStr.trim();
+      if (trimmed.isEmpty) continue;
+
+      final time = parseTimeOfDay(trimmed);
+      if (time == null) continue;
+
+      final id = await database.getNotificationIdForTime(title, trimmed);
+      if (id != -1) {
+        await Notifier.scheduledNotification(
+          CustomNotification(
+            id: id,
+            title: title,
+            body: 'Lembrete para: $title',
+            payload: '/plano-de-vida',
+          ),
+          time,
+        );
+      }
+    }
+  }
+
   Future<void> rescheduleAllNotifications() async {
     await safeAsync(() async {
-      // Get all items with notifications enabled
-      List<String> notificationTitles = await pdvDb.getTitleisNotification();
-
-      for (String title in notificationTitles) {
-        // Only reschedule if the item is also selected for the life plan
-        if (_titlesIsSelected.contains(title)) {
-          await _rescheduleNotificationsForTitle(title);
-        }
-      }
+      await rescheduleSavedNotifications(pdvDb);
       return true;
     }, errorContext: 'Rescheduling all notifications');
   }
 
   Future<void> _rescheduleNotificationsForTitle(String title) async {
-    String timesString = _notificationTimes[title] ?? "";
-    if (timesString.isEmpty) return;
-
-    List<String> times = timesString.split(',');
-    for (String timeStr in times) {
-      if (timeStr.trim().isEmpty) continue;
-
-      TimeOfDay? time = _parseTimeOfDay(timeStr);
-      if (time != null) {
-        int id = await pdvDb.getNotificationIdForTime(title, timeStr);
-        if (id != -1) {
-          await Notifier.scheduledNotification(CustomNotification(id: id, title: title, body: "Lembrete para: $title", payload: '/plano-de-vida'), time);
-        }
-      }
-    }
+    await _scheduleTimesForTitle(pdvDb, title, _notificationTimes[title] ?? '');
   }
 
   Future<void> _stopNotificationsForTitle(String title) async {
@@ -562,7 +586,9 @@ class PlanoDeVidaProvider extends BaseProvider {
     }
   }
 
-  TimeOfDay? _parseTimeOfDay(String timeStr) {
+  TimeOfDay? _parseTimeOfDay(String timeStr) => parseTimeOfDay(timeStr);
+
+  static TimeOfDay? parseTimeOfDay(String timeStr) {
     try {
       timeStr = timeStr.trim();
       // Handle "HH:MM AM/PM" or "HH:MM"
